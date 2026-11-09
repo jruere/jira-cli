@@ -1,14 +1,24 @@
-use std::fmt::Debug;
+use std::fmt::{Debug, Display};
 
 use serde::{Deserialize, Serialize};
 
 pub type Id = u64;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum EpicStatus {
     Open,
     InProgress,
     Done,
+}
+
+impl Display for EpicStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Open => "OPEN",
+            Self::InProgress => "IN PROGRESS",
+            Self::Done => "DONE",
+        })
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -34,8 +44,7 @@ impl Epic {
     }
 
     pub fn get_id(&self) -> Option<Id> {
-        // TODO How to only make visible to repo?
-        self.id
+        self.id // TODO How to only make visible to repo?
     }
 
     pub fn with_id(mut self, id: Id) -> Result<Epic, EpicError> {
@@ -48,7 +57,23 @@ impl Epic {
     }
 
     pub fn status(&self) -> EpicStatus {
-        todo!()
+        let statuses = self.stories.iter().map(|story| story.status);
+        statuses
+            .fold(None, self.fold_status)
+            .unwrap_or(EpicStatus::Open)
+    }
+
+    fn fold_status(&self, epic_status: Option<EpicStatus>, status: StoryStatus) -> EpicStatus {
+        match status {
+            StoryStatus::Open => epic_status.unwrap_or(EpicStatus::Open),
+            StoryStatus::InProgress => EpicStatus::InProgress,
+            StoryStatus::Resolved | StoryStatus::Closed => match epic_status {
+                None => EpicStatus::Done,
+                Some(EpicStatus::Open) => EpicStatus::InProgress,
+                Some(EpicStatus::InProgress) => EpicStatus::InProgress,
+                Some(EpicStatus::Done) => EpicStatus::Done,
+            },
+        }
     }
 
     /***
@@ -79,6 +104,17 @@ pub enum StoryStatus {
     InProgress,
     Resolved,
     Closed,
+}
+
+impl Display for StoryStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Open => "OPEN",
+            Self::InProgress => "IN PROGRESS",
+            Self::Resolved => "RESOLVED",
+            Self::Closed => "CLOSED",
+        })
+    }
 }
 
 #[derive(Debug, PartialEq)]
