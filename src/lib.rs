@@ -36,15 +36,26 @@ mod page_helpers {
 
         use proptest::prelude::*;
 
+        fn col_text(min: usize, max: usize) -> impl Strategy<Value = String> {
+            // `prop_filter` needs a &str, so the regexp cannot be built dynamically.
+            // A larger space is searched and then filtered down.
+
+            assert!(min <= max);
+            assert!(3 <= min);
+            assert!(max <= 10);
+
+            "\\PC{3, 15}".prop_filter("Take only the right num of graphemes.", move |s| {
+                s.graphemes(true).count() >= min && s.graphemes(true).count() <= max
+            })
+        }
+
         proptest! {
             #[test]
-            fn when_text_is_as_wide_as_column_then_it_does_not_pad(s in "\\PC{4}") {
+            fn when_text_is_as_wide_as_column_then_it_does_not_pad(s in col_text(4, 4)) {
                 let actual = get_column_string(4, &s);
 
                 prop_assert_eq!(4, actual.graphemes(true).count());
-                // TODO proptest does not produce the correct number of graphemes.
-                let s_chars = s.chars().count();
-                prop_assert_eq!(s, actual.chars().take(s_chars).collect::<String>());
+                prop_assert_eq!(s, actual);
             }
 
             #[test]
@@ -56,15 +67,9 @@ mod page_helpers {
             }
 
             #[test]
-            fn when_text_is_longer_than_column_then_it_truncates(
-                s in "\\PC{5,}".prop_filter(
-                    "Regexp produces 5 or more chars, but we need graphemes.",
-                    |s| s.graphemes(true).count() > 4
-                ),
-            ) {
+            fn when_text_is_longer_than_column_then_it_truncates(s in col_text(5, 10)) {
                 let actual = get_column_string(4, &s);
 
-                assert!(s.graphemes(true).count() > 4);
                 prop_assert_eq!(4, actual.graphemes(true).count());
                 prop_assert_eq!(
                     s.graphemes(true).take(3).chain(ELLIPSIS.graphemes(true)).collect::<String>(),
