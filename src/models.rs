@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 pub type Id = u64;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, strum::EnumIter)]
 pub enum EpicStatus {
     Open,
     InProgress,
@@ -98,7 +98,7 @@ impl Epic {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize, strum::EnumIter)]
 pub enum StoryStatus {
     Open,
     InProgress,

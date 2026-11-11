@@ -1,17 +1,11 @@
-use jira_cli::models::{Epic, EpicError};
-use jira_cli::models::{Story, StoryStatus};
+use jira_cli::repo;
+use jira_cli::ui::Pages;
 
-fn main() -> Result<(), EpicError> {
-    let mut epic = Epic::new("an epic".to_owned());
-    let story = Story {
-        description: "a story".to_owned(),
-        status: StoryStatus::Open,
-        assignee: "John".to_owned(),
-    };
+fn main() -> Result<(), repo::EpicRepositoryError> {
+    let repo = repo::EpicRepository::new("/tmp/db.json".to_string())?;
+    let pages = Pages::new(repo);
 
-    epic.add_story(story)?;
-
-    println!("Epic: {:?}", epic);
+    println!("{}", pages.draw_page());
 
     Ok(())
 }
