@@ -59,21 +59,21 @@ impl Epic {
     pub fn status(&self) -> EpicStatus {
         let statuses = self.stories.iter().map(|story| story.status);
         statuses
-            .fold(None, self.fold_status)
+            .fold(None, Self::fold_status)
             .unwrap_or(EpicStatus::Open)
     }
 
-    fn fold_status(&self, epic_status: Option<EpicStatus>, status: StoryStatus) -> EpicStatus {
-        match status {
+    fn fold_status(epic_status: Option<EpicStatus>, status: StoryStatus) -> Option<EpicStatus> {
+        Some(match status {
             StoryStatus::Open => epic_status.unwrap_or(EpicStatus::Open),
             StoryStatus::InProgress => EpicStatus::InProgress,
             StoryStatus::Resolved | StoryStatus::Closed => match epic_status {
                 None => EpicStatus::Done,
-                Some(EpicStatus::Open) => EpicStatus::InProgress,
-                Some(EpicStatus::InProgress) => EpicStatus::InProgress,
                 Some(EpicStatus::Done) => EpicStatus::Done,
+                Some(EpicStatus::InProgress) => EpicStatus::InProgress,
+                Some(EpicStatus::Open) => EpicStatus::InProgress,
             },
-        }
+        })
     }
 
     /***
