@@ -21,7 +21,7 @@ impl Display for EpicStatus {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Epic {
     id: Option<Id>, // None when never persisted.
     pub description: String,
@@ -117,7 +117,7 @@ impl Display for StoryStatus {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Story {
     pub description: String,
     pub status: StoryStatus,

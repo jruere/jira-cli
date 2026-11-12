@@ -158,8 +158,8 @@ impl EpicRepository {
     pub fn lookup(
         &self,
         epic_id: &models::Id,
-    ) -> Result<Option<&models::Epic>, EpicRepositoryError> {
-        Ok(self.id_to_epic.get(epic_id))
+    ) -> Result<Option<models::Epic>, EpicRepositoryError> {
+        Ok(self.id_to_epic.get(epic_id).map(|epic| epic.clone()))
     }
 
     pub fn iter(&self) -> hash_map::Values<'_, models::Id, models::Epic> {
