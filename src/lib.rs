@@ -198,9 +198,11 @@ pub mod ui {
                 .max()
                 .unwrap(); // Cannot be empty because of chained constant.
 
+            let title_sep = "_".repeat((VIEWPORT_WIDTH - " EPICS ".len()) / 2);
             let mut buff = format!(
-                "{}| {} | {} | {} | {} |\n{}",
-                separator,
+                "{} EPICS {}\n| {} | {} | {} | {} |\n{}",
+                title_sep,
+                title_sep,
                 get_column_string(max_epic_id_width, COLUMN_EPIC_ID),
                 get_column_string(
                     VIEWPORT_WIDTH.checked_sub(
