@@ -1,36 +1,19 @@
-use strum::IntoEnumIterator;
-use unicode_segmentation::UnicodeSegmentation;
+use std::fmt::Debug;
 
 use crate::models;
-use crate::page_helpers::get_column_string;
+use crate::page_helpers::{calculate_column_widths, draw_table};
 use crate::repo;
 
 const COLUMN_EPIC_ID: &str = "Id";
 const COLUMN_EPIC_STORY_COUNT: &str = "Story #";
 const COLUMN_EPIC_STATE: &str = "State";
 const COLUMN_EPIC_DESC: &str = "Description";
-const COLUMN_EPIC_DESC_MIN_WIDTH: usize = 10;
-
-struct MainPageRow {
-    epic_id: String,
-    epic_desc: String,
-    epic_story_count: String,
-    epic_status: String,
-}
-
-impl From<&models::Epic> for MainPageRow {
-    fn from(epic: &models::Epic) -> Self {
-        MainPageRow {
-            epic_id: epic
-                .get_id()
-                .map(|id| id.to_string())
-                .unwrap_or("?".to_owned()), // TODO Could there be new Epics in the main page?
-            epic_desc: epic.description.clone(),
-            epic_story_count: epic.stories.len().to_string(),
-            epic_status: epic.status().to_string(),
-        }
-    }
-}
+const COLUMN_NAMES: [&str; 4] = [
+    COLUMN_EPIC_ID,
+    COLUMN_EPIC_DESC,
+    COLUMN_EPIC_STORY_COUNT,
+    COLUMN_EPIC_STATE,
+];
 
 pub trait Page {
     /***
@@ -38,7 +21,7 @@ pub trait Page {
      * can take (ex: navigate to epic detail page, create story, delete
      * epic, etc.)
      */
-    fn draw(&self) -> Result<String, repo::EpicRepositoryError>;
+    fn draw(&self) -> Result<String, Box<dyn Debug>>;
 
     /***
      * Handles user input, producing the next Page.
@@ -69,77 +52,59 @@ pub fn new(repo: repo::EpicRepository) -> Box<dyn Page> {
     Box::new(MainPage { repo })
 }
 
+struct MainPageRow {
+    pub epic_id: String,
+    pub epic_desc: String,
+    pub epic_story_count: String,
+    pub epic_status: String,
+}
+
+impl MainPageRow {
+    pub fn as_array(&self) -> [&str; 4] {
+        [
+            self.epic_id.as_str(),
+            self.epic_desc.as_str(),
+            self.epic_story_count.as_str(),
+            self.epic_status.as_str(),
+        ]
+    }
+}
+
+impl From<&crate::models::Epic> for MainPageRow {
+    fn from(epic: &crate::models::Epic) -> Self {
+        MainPageRow {
+            epic_id: epic
+                .get_id()
+                .map(|id| id.to_string())
+                .unwrap_or("?".to_owned()), // TODO Could there be new Epics in the main page?
+            epic_desc: epic.description.clone(),
+            epic_story_count: epic.stories.len().to_string(),
+            epic_status: epic.status().to_string(),
+        }
+    }
+}
+
 struct MainPage {
     repo: repo::EpicRepository,
 }
 
 impl Page for MainPage {
-    fn draw(&self) -> Result<String, repo::EpicRepositoryError> {
+    fn draw(&self) -> Result<String, Box<dyn Debug>> {
         // Compile time constant, but no idea how to calculate at compile time.
-        let max_epic_state_width: usize = models::EpicStatus::iter()
-            .map(|item| item.to_string().graphemes(true).count())
-            .max()
-            .unwrap(); // Enum cannot be empty.
         const VIEWPORT_WIDTH: usize = 70; // TODO Detect.
-        let separator: &str = &("-".repeat(VIEWPORT_WIDTH) + "\n");
 
         let epics = self.repo.iter();
-        let rows: Vec<MainPageRow> = epics.map(MainPageRow::from).collect();
-        let max_epic_id_width = rows
-            .iter()
-            .map(|r| r.epic_id.len()) // Numeric, so can count bytes.
-            .chain([COLUMN_EPIC_ID.len()]) // ASCII, so can count bytes.
-            .max()
-            .unwrap(); // Cannot be empty because of chained constant.
-        let max_epic_story_count_width = rows
-            .iter()
-            .map(|r| r.epic_story_count.len()) // Numeric, so can count bytes.
-            .chain([COLUMN_EPIC_STORY_COUNT.len()]) // ASCII, so can count bytes.
-            .max()
-            .unwrap(); // Cannot be empty because of chained constant.
-
-        let title_sep = "_".repeat((VIEWPORT_WIDTH - " EPICS ".len()) / 2);
-        let mut buff = format!(
-            "{} EPICS {}\n| {} | {} | {} | {} |\n{}",
-            title_sep,
-            title_sep,
-            get_column_string(max_epic_id_width, COLUMN_EPIC_ID),
-            get_column_string(
-                VIEWPORT_WIDTH
-                    .checked_sub(
-                        max_epic_id_width
-                                + max_epic_story_count_width
-                                + max_epic_state_width
-                                + 3 * 3 // Inner separators.
-                                + 2 * 2 // Margins.
-                    )
-                    .unwrap_or(COLUMN_EPIC_DESC_MIN_WIDTH),
-                COLUMN_EPIC_DESC,
-            ),
-            get_column_string(max_epic_story_count_width, COLUMN_EPIC_STORY_COUNT),
-            get_column_string(max_epic_state_width, COLUMN_EPIC_STATE),
-            separator,
-        );
-
-        for row in &rows {
-            buff.push_str(&format!(
-                "| {} | {} | {} | {} |\n", // TODO Why can't extract into const?!
-                get_column_string(max_epic_id_width, &row.epic_id),
-                get_column_string(
-                    VIEWPORT_WIDTH
-                        - max_epic_id_width
-                        - max_epic_story_count_width
-                        - max_epic_state_width
-                        - 3 * 3
-                        - 2 * 2,
-                    &row.epic_desc,
-                ),
-                get_column_string(max_epic_story_count_width, &row.epic_story_count),
-                get_column_string(max_epic_state_width, &row.epic_status),
-            ));
-        }
-        buff.push_str(separator);
-
+        let main_page_rows: Vec<MainPageRow> = epics.map(MainPageRow::from).collect();
+        let rows: Vec<[&str; 4]> = main_page_rows.iter().map(|er| er.as_array()).collect();
+        let mut buff = match draw_table(
+            "EPICS",
+            calculate_column_widths(VIEWPORT_WIDTH, &COLUMN_NAMES, &rows),
+            COLUMN_NAMES,
+            rows,
+        ) {
+            Err(e) => return Err(Box::new(e)),
+            Ok(t) => t,
+        };
         buff.push_str("\n\t[q] quit | [c] create epic | [:id:] navigate to epic\n");
 
         Ok(buff)
@@ -175,7 +140,7 @@ struct EpicDetailsPage {
 }
 
 impl Page for EpicDetailsPage {
-    fn draw(&self) -> Result<String, repo::EpicRepositoryError> {
+    fn draw(&self) -> Result<String, Box<dyn Debug>> {
         todo!()
     }
 
@@ -195,7 +160,7 @@ struct EpicCreationPage {
 }
 
 impl Page for EpicCreationPage {
-    fn draw(&self) -> Result<String, repo::EpicRepositoryError> {
+    fn draw(&self) -> Result<String, Box<dyn Debug>> {
         todo!()
     }
 

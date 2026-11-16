@@ -3,7 +3,7 @@ use unicode_segmentation::UnicodeSegmentation;
 const ELLIPSIS: &str = "…";
 const ELLIPSIS_ARR: [&str; 1] = [ELLIPSIS];
 
-pub fn get_column_string(width: usize, s: &str) -> String {
+fn get_column_string(width: usize, s: &str) -> String {
     let grapheme_cluster_count = s.graphemes(true).count();
     let mut res: String;
 
@@ -24,6 +24,112 @@ pub fn get_column_string(width: usize, s: &str) -> String {
     }
 
     res
+}
+// TODO Ensure result has, at least, requested width.
+
+// TODO Require at least one column.
+pub fn calculate_column_widths<const N: usize>(
+    soft_max_width: usize,
+    column_names: &[&str; N],
+    rows: &Vec<[&str; N]>,
+) -> [usize; N] {
+    let mut widths: Vec<usize> = column_names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            rows.iter()
+                .map(|row| row[i].graphemes(true).count())
+                .chain([name.graphemes(true).count()])
+                .max()
+                .unwrap()
+        })
+        .collect();
+
+    // Correct widths to fit in soft_max_width.
+    let total_data_width: usize = widths.iter().sum();
+    if total_data_width > soft_max_width {
+        let (widest_col_idx, &widest_col_width) = widths
+            .iter()
+            .enumerate()
+            .max_by_key(|&(_, width)| *width)
+            .unwrap() // There must be a column so there's a value.
+            ;
+        if widest_col_width < soft_max_width {
+            todo!()
+        } else {
+            widths[widest_col_idx] -= total_data_width - soft_max_width;
+        }
+    }
+
+    let mut res = [0; N];
+    for i in 0..res.len() {
+        res[i] = widths[i];
+    }
+    res
+}
+
+fn draw_table_title(width: usize, title: &str) -> Result<String, &'static str> {
+    let title = format!(" {} ", title);
+
+    // -2 for spaces around title.
+    let title_sep = "-".repeat((width - title.len() - 2) / 2);
+
+    Ok(format!("{} {} {}\n", title_sep, title, title_sep,))
+}
+// TODO Ensure result has requested width.
+
+// TODO Require at least one column. Maybe use verus?
+// TODO Check the type system enforces arrays of same size.
+fn draw_table_row<const N: usize>(
+    column_names: [&str; N],
+    column_widths: [usize; N],
+) -> Result<String, &'static str> {
+    assert!(column_names.len() > 0);
+    assert!(column_names.len() == column_widths.len());
+
+    let mut buff = "| ".to_owned();
+
+    for (name, col_width) in column_names.into_iter().zip(column_widths.iter()) {
+        buff += &get_column_string(*col_width, name);
+        buff += " | ";
+    }
+
+    buff.truncate(buff.len() - ' '.len_utf8()); // Last space.
+    buff.push('\n');
+
+    Ok(buff)
+}
+
+// TODO Require at least one column. Maybe use verus?
+// TODO Check the type system enforces arrays of same size.
+fn draw_table_rows<'a, const N: usize>(
+    rows: impl IntoIterator<Item = [&'a str; N]>,
+    column_widths: [usize; N],
+) -> Result<String, &'static str> {
+    let mut buff = String::new();
+
+    for row in rows {
+        buff += &draw_table_row(row, column_widths)?;
+    }
+
+    Ok(buff)
+}
+
+// TODO Require at least one column. Maybe use verus?
+// TODO Check the type system enforces arrays of same size.
+pub fn draw_table<'a, const N: usize>(
+    title: &str,
+    column_widths: [usize; N],
+    column_names: [&str; N],
+    rows: impl IntoIterator<Item = [&'a str; N]>,
+) -> Result<String, &'static str> {
+    let width = column_widths.iter().sum::<usize>() + 3 * (column_widths.len() - 1) + 4;
+
+    let mut buff = draw_table_title(width, title)?;
+    buff += &draw_table_row(column_names, column_widths)?;
+    buff += &draw_table_rows(rows, column_widths)?;
+
+    Ok(buff)
 }
 
 #[cfg(test)]
