@@ -150,7 +150,7 @@ impl Page for MainPage {
         input: &str,
     ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
         match input {
-            "c" => Ok(Some(Box::new(NewEpicPage { repo: self.repo }))),
+            "c" => Ok(Some(Box::new(EpicCreationPage { repo: self.repo }))),
             "q" => Ok(None),
             epic_id_maybe => match epic_id_maybe.parse::<models::Id>() {
                 Err(..) => Err((self, "Epic ID must be a number.".to_owned())),
@@ -190,11 +190,11 @@ impl Page for EpicDetailsPage {
     }
 }
 
-struct NewEpicPage {
+struct EpicCreationPage {
     repo: repo::EpicRepository,
 }
 
-impl Page for NewEpicPage {
+impl Page for EpicCreationPage {
     fn draw(&self) -> Result<String, repo::EpicRepositoryError> {
         todo!()
     }
