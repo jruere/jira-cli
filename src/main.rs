@@ -1,10 +1,11 @@
 use std::io::Write;
+use std::path::Path;
 
 use jira_cli::repo;
 use jira_cli::ui;
 
 fn main() -> Result<(), String> {
-    let repo = match repo::EpicRepository::new("/tmp/db.json".to_string()) {
+    let repo = match repo::EpicRepository::new(Path::new("/tmp/db.json")) {
         Err(e) => return Err(format!("Failed to open repository: {:?}", e)),
         Ok(repo) => repo,
     };

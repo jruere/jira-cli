@@ -1,6 +1,7 @@
 use std::collections::{HashMap, hash_map};
 use std::error::Error;
 use std::fmt::Debug;
+use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
@@ -60,7 +61,7 @@ impl Into<models::Story> for StoryEntry {
 
 #[derive(Debug)]
 pub struct EpicRepository {
-    backing_filename: String,
+    backing_filename: PathBuf,
     id_to_epic: HashMap<models::Id, models::Epic>,
     last_id: models::Id,
 }
@@ -87,7 +88,8 @@ impl From<io::Error> for EpicRepositoryError {
 }
 
 impl EpicRepository {
-    pub fn new(backing_filename: String) -> Result<Self, EpicRepositoryError> {
+    pub fn new(backing_filename: &Path) -> Result<Self, EpicRepositoryError> {
+        let backing_filename = backing_filename.to_owned();
         // Check file is usable as backing file.
         fs::File::options()
             .create(true)
@@ -180,11 +182,9 @@ impl EpicRepository {
     }
 
     fn inc_and_return_id(&mut self) -> models::Id {
-        let id = self.last_id;
-
         self.last_id += 1;
 
-        id
+        self.last_id
     }
 
     fn get_or_set_id(&mut self, epic: models::Epic) -> (models::Id, models::Epic) {
@@ -211,15 +211,30 @@ impl EpicRepository {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::{io::Write, path::Path};
 
     use super::*;
 
     use crate::models;
 
+    fn create_repo(
+        contents: &str,
+    ) -> (
+        tempfile::NamedTempFile,
+        PathBuf,
+        Result<EpicRepository, EpicRepositoryError>,
+    ) {
+        let mut tmpfile = tempfile::NamedTempFile::new().expect("Failed to create temp file");
+        write!(tmpfile, "{}", contents).expect("Failed to write content to file");
+        let path = tmpfile.path().to_owned();
+        let repo_result = EpicRepository::new(&path);
+
+        (tmpfile, path, repo_result)
+    }
+
     #[test]
     fn when_the_file_could_not_be_created_then_it_should_fail_to_open_with_io_error() {
-        let result = EpicRepository::new("/forbidden".to_owned());
+        let result = EpicRepository::new(Path::new("/forbidden"));
 
         match result {
             Err(EpicRepositoryError::IoError(..)) => (),
@@ -229,17 +244,7 @@ mod tests {
 
     #[test]
     fn when_db_contents_are_invalid_then_it_fails_with_parse_error() {
-        let mut tmpfile = tempfile::NamedTempFile::new().unwrap();
-        let file_contents = r#"{ asdfasdfasdf }"#;
-        write!(tmpfile, "{}", file_contents).unwrap();
-
-        let result = EpicRepository::new(
-            tmpfile
-                .path()
-                .to_str()
-                .expect("failed to convert tmpfile path to str")
-                .to_owned(),
-        );
+        let (_, _, result) = create_repo(r#"{ asdfasdfasdf }"#);
 
         match result {
             Err(EpicRepositoryError::ParseError(..)) => (),
@@ -249,27 +254,15 @@ mod tests {
 
     #[test]
     fn when_the_db_is_empty_then_it_should_load() {
-        let tmpfile = tempfile::NamedTempFile::new().unwrap();
-        let filename = tmpfile
-            .path()
-            .to_str()
-            .expect("failed to convert tmpfile path to str")
-            .to_owned();
-
-        let result = EpicRepository::new(filename);
+        let (_, _, result) = create_repo("");
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn when_adding_an_epic_then_it_should_be_able_to_save() {
-        let tmpfile = tempfile::NamedTempFile::new().unwrap();
-        let filename = tmpfile
-            .path()
-            .to_str()
-            .expect("failed to convert tmpfile path to str")
-            .to_owned();
-        let mut db = EpicRepository::new(filename.clone()).expect("Failed to parse empty file");
+        let (_, filename, result) = create_repo("");
+        let mut db = result.expect("Failed to parse empty file");
         let story = models::Story {
             description: "epic 1".to_owned(),
             status: models::StoryStatus::Open,
@@ -278,20 +271,108 @@ mod tests {
         let mut epic = models::Epic::new("epic 1".to_owned());
         epic.add_story(story).expect("Failed to add story");
         let id = db.insert_or_replace(epic).expect("Failed to insert epic");
-
-        let epic = db // TODO Not part of this test.
+        let epic = db
             .lookup(&id)
             .expect("Error on lookup epic which was just stored")
             .expect("Epic just added, not found");
 
         let write_result = db.save();
 
-        let new_db = EpicRepository::new(filename).expect("Failed to read data file");
+        let new_db = EpicRepository::new(&filename).expect("Failed to read data file");
         let loaded_epic = new_db
             .lookup(&id)
             .expect("Failed to lookup epic")
             .expect("Epic not found");
         assert!(write_result.is_ok());
         assert_eq!(loaded_epic, epic);
+    }
+
+    #[test]
+    fn when_adding_2_epics_then_it_can_load_both() {
+        let (_, filename, result) = create_repo("");
+        let mut db = result.expect("Failed to parse empty file");
+        let story = models::Story {
+            description: "epic 1".to_owned(),
+            status: models::StoryStatus::Open,
+            assignee: "an assignee".to_owned(),
+        };
+        let mut epic_1 = models::Epic::new("epic 1".to_owned());
+        epic_1.add_story(story).expect("Failed to add story");
+        let id_1 = db
+            .insert_or_replace(epic_1)
+            .expect("Failed to insert epic 1");
+        let epic_1 = db
+            .lookup(&id_1)
+            .expect("Error on lookup epic 1 which was just stored")
+            .expect("Epic 1, just added, not found");
+        let epic_2 = models::Epic::new("epic 2".to_owned());
+        let id_2 = db
+            .insert_or_replace(epic_2)
+            .expect("Failed to insert epic 2");
+        let epic_2 = db
+            .lookup(&id_2)
+            .expect("Error on lookup epic 2 which was just stored")
+            .expect("Epic 2, just added, not found");
+
+        db.save().expect("Failed to save");
+
+        assert_ne!(id_1, id_2);
+        let new_db = EpicRepository::new(&filename).expect("Failed to read data file");
+        let loaded_epic = new_db
+            .lookup(&id_1)
+            .expect("Failed to lookup epic 1")
+            .expect("Epic 1 not found");
+        assert_eq!(epic_1, loaded_epic);
+        let loaded_epic = new_db
+            .lookup(&id_2)
+            .expect("Failed to lookup epic 2")
+            .expect("Epic 2 not found");
+        assert_eq!(epic_2, loaded_epic);
+    }
+
+    #[test]
+    fn when_adding_a_second_epic_then_it_can_load_both() {
+        let (_, filename, result) = create_repo("");
+        let mut db = result.expect("Failed to parse empty file");
+        let story = models::Story {
+            description: "epic 1".to_owned(),
+            status: models::StoryStatus::Open,
+            assignee: "an assignee".to_owned(),
+        };
+        let mut epic_1 = models::Epic::new("epic 1".to_owned());
+        epic_1.add_story(story).expect("Failed to add story");
+        let id_1 = db
+            .insert_or_replace(epic_1)
+            .expect("Failed to insert epic 1");
+        let epic_1 = db
+            .lookup(&id_1)
+            .expect("Error on lookup epic 1 which was just stored")
+            .expect("Epic 1, just added, not found");
+        db.save().expect("Failed to save with one epic");
+        let mut db =
+            EpicRepository::new(&filename).expect("Failed to load for the second time");
+        let epic_2 = models::Epic::new("epic 2".to_owned());
+        let id_2 = db
+            .insert_or_replace(epic_2)
+            .expect("Failed to insert epic 2");
+        let epic_2 = db
+            .lookup(&id_2)
+            .expect("Error on lookup epic 2 which was just stored")
+            .expect("Epic 2, just added, not found");
+
+        db.save().expect("Failed to save the second time");
+
+        assert_ne!(id_1, id_2);
+        let new_db = EpicRepository::new(&filename).expect("Failed to load for the third time");
+        let loaded_epic = new_db
+            .lookup(&id_1)
+            .expect("Failed to lookup epic 1")
+            .expect("Epic 1 not found");
+        assert_eq!(epic_1, loaded_epic);
+        let loaded_epic = new_db
+            .lookup(&id_2)
+            .expect("Failed to lookup epic 2")
+            .expect("Epic 2 not found");
+        assert_eq!(epic_2, loaded_epic);
     }
 }
