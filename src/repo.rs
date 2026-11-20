@@ -58,6 +58,7 @@ impl Into<models::Story> for StoryEntry {
     }
 }
 
+#[derive(Debug)]
 pub struct EpicRepository {
     backing_filename: String,
     id_to_epic: HashMap<models::Id, models::Epic>,
@@ -212,21 +213,24 @@ impl EpicRepository {
 mod tests {
     use std::io::Write;
 
-    use crate::repo::EpicRepository;
+    use super::*;
 
     use crate::models;
 
     #[test]
-    fn read_db_should_fail_with_invalid_path() {
+    fn when_the_file_could_not_be_created_then_it_should_fail_to_open_with_io_error() {
         let result = EpicRepository::new("/forbidden".to_owned());
-        assert_eq!(result.is_err(), true);
+
+        match result {
+            Err(EpicRepositoryError::IoError(..)) => (),
+            _ => panic!("Unexpected result: {:?}", result),
+        }
     }
 
     #[test]
-    fn read_db_should_fail_with_invalid_json() {
+    fn when_db_contents_are_invalid_then_it_fails_with_parse_error() {
         let mut tmpfile = tempfile::NamedTempFile::new().unwrap();
-
-        let file_contents = r#"{ "last_item_id": 0 epics: {} stories {} }"#;
+        let file_contents = r#"{ asdfasdfasdf }"#;
         write!(tmpfile, "{}", file_contents).unwrap();
 
         let result = EpicRepository::new(
@@ -234,38 +238,38 @@ mod tests {
                 .path()
                 .to_str()
                 .expect("failed to convert tmpfile path to str")
-                .to_string(),
+                .to_owned(),
         );
 
-        assert_eq!(result.is_err(), true);
+        match result {
+            Err(EpicRepositoryError::ParseError(..)) => (),
+            _ => panic!("Unexpected result: {:?}", result),
+        }
     }
 
     #[test]
-    fn read_db_should_parse_json_file() {
-        let tmpfile = tempfile::NamedTempFile::new().unwrap();
-
-        let result = EpicRepository::new(
-            tmpfile
-                .path()
-                .to_str()
-                .expect("failed to convert tmpfile path to str")
-                .to_string(),
-        );
-
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn write_db_should_work() {
+    fn when_the_db_is_empty_then_it_should_load() {
         let tmpfile = tempfile::NamedTempFile::new().unwrap();
         let filename = tmpfile
             .path()
             .to_str()
             .expect("failed to convert tmpfile path to str")
-            .to_string();
+            .to_owned();
 
+        let result = EpicRepository::new(filename);
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn when_adding_an_epic_then_it_should_be_able_to_save() {
+        let tmpfile = tempfile::NamedTempFile::new().unwrap();
+        let filename = tmpfile
+            .path()
+            .to_str()
+            .expect("failed to convert tmpfile path to str")
+            .to_owned();
         let mut db = EpicRepository::new(filename.clone()).expect("Failed to parse empty file");
-
         let story = models::Story {
             description: "epic 1".to_owned(),
             status: models::StoryStatus::Open,
@@ -273,21 +277,21 @@ mod tests {
         };
         let mut epic = models::Epic::new("epic 1".to_owned());
         epic.add_story(story).expect("Failed to add story");
-
         let id = db.insert_or_replace(epic).expect("Failed to insert epic");
-        let epic = db
+
+        let epic = db // TODO Not part of this test.
             .lookup(&id)
             .expect("Error on lookup epic which was just stored")
             .expect("Epic just added, not found");
 
         let write_result = db.save();
+
         let new_db = EpicRepository::new(filename).expect("Failed to read data file");
         let loaded_epic = new_db
             .lookup(&id)
             .expect("Failed to lookup epic")
             .expect("Epic not found");
-
-        assert_eq!(write_result.is_ok(), true);
+        assert!(write_result.is_ok());
         assert_eq!(loaded_epic, epic);
     }
 }
