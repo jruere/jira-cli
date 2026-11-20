@@ -114,9 +114,12 @@ impl Page for MainPage {
         self: Box<Self>,
         input: &str,
     ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
-        match input {
+        match input.trim() {
             "c" => Ok(Some(Box::new(EpicCreationPage { repo: self.repo }))),
-            "q" => Ok(None),
+            "q" => match self.repo.save() {
+                Err(e) => Err((self, format!("Failed to save changes! Error: {:?}", e))),
+                Ok(()) => Ok(None),
+            },
             epic_id_maybe => match epic_id_maybe.parse::<models::Id>() {
                 Err(..) => Err((self, "Epic ID must be a number.".to_owned())),
                 Ok(epic_id) => match self.repo.lookup(&epic_id) {
@@ -148,7 +151,7 @@ impl Page for EpicDetailsPage {
         self: Box<Self>,
         input: &str,
     ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
-        match input {
+        match input.trim() {
             "q" => Ok(None),
             _ => todo!(),
         }
@@ -161,16 +164,25 @@ struct EpicCreationPage {
 
 impl Page for EpicCreationPage {
     fn draw(&self) -> Result<String, Box<dyn Debug>> {
-        todo!()
+        Ok("\nEnter epic description: ".to_owned())
     }
 
     fn handle_input(
-        self: Box<Self>,
+        mut self: Box<Self>,
         input: &str,
     ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
-        match input {
-            "q" => Ok(None),
-            _ => todo!(),
+        match input.trim() {
+            "" => println!("User aborted."),
+            desc => {
+                let res = self
+                    .repo
+                    .insert_or_replace(models::Epic::new(desc.to_owned()));
+                if let Err(e) = res {
+                    return Err((self, format!("Failed to insert new epic ({:?}).", e)));
+                }
+            }
         }
+
+        Ok(Some(Box::new(MainPage { repo: self.repo })))
     }
 }
