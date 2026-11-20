@@ -1,3 +1,5 @@
+use std::io::Write;
+
 use jira_cli::repo;
 use jira_cli::ui;
 
@@ -7,16 +9,21 @@ fn main() -> Result<(), String> {
         Ok(repo) => repo,
     };
     let mut curr_page: Box<dyn ui::Page> = ui::new(repo);
+    let mut input = String::new();
 
     loop {
         match curr_page.draw() {
             Err(e) => return Err(format!("Repository error: {:?}", e)),
-            Ok(drawn) => println!("{}", drawn),
+            Ok(drawn) => {
+                print!("{}", drawn);
+                std::io::stdout().flush().map_err(|e| format!("Failed to flush stdout?? Error: {}", e))?;
+            },
         };
 
-        let input = "q";
+        input.clear();
+        std::io::stdin().read_line(&mut input).map_err(|e| format!("Failed to read user input: {:?}", e))?;
 
-        curr_page = match curr_page.handle_input(input) {
+        curr_page = match curr_page.handle_input(input.trim()) {
             Err((curr_page, err_msg)) => {
                 println!("{}", err_msg);
                 curr_page
