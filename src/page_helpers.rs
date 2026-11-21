@@ -28,10 +28,10 @@ fn get_column_string(width: usize, s: &str) -> String {
 // TODO Ensure result has, at least, requested width.
 
 // TODO Require at least one column.
-pub fn calculate_column_widths<const N: usize>(
+pub fn calculate_column_widths<'a, const N: usize>(
     soft_max_width: usize,
     column_names: &[&str; N],
-    rows: &Vec<[&str; N]>,
+    rows: &[[&str; N]],
 ) -> [usize; N] {
     let mut widths: Vec<usize> = column_names
         .iter()
