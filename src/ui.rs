@@ -4,15 +4,26 @@ use crate::models;
 use crate::page_helpers::{calculate_column_widths, draw_table};
 use crate::repo;
 
+const VIEWPORT_WIDTH: usize = 70; // TODO Detect.
+
 const COLUMN_EPIC_ID: &str = "Id";
 const COLUMN_EPIC_STORY_COUNT: &str = "Story #";
 const COLUMN_EPIC_STATE: &str = "State";
 const COLUMN_EPIC_DESC: &str = "Description";
-const COLUMN_NAMES: [&str; 4] = [
+const EPIC_COLUMN_NAMES: [&str; 4] = [
     COLUMN_EPIC_ID,
     COLUMN_EPIC_DESC,
     COLUMN_EPIC_STORY_COUNT,
     COLUMN_EPIC_STATE,
+];
+
+const STORY_COLUMN_DESC: &str = "Description";
+const STORY_COLUMN_STATUS: &str = "Status";
+const STORY_COLUMN_ASSIGNEE: &str = "Assignee";
+const STORY_COLUMN_NAMES: [&str; 3] = [
+    STORY_COLUMN_DESC,
+    STORY_COLUMN_STATUS,
+    STORY_COLUMN_ASSIGNEE,
 ];
 
 pub trait Page {
@@ -52,14 +63,14 @@ pub fn new(repo: repo::EpicRepository) -> Box<dyn Page> {
     Box::new(MainPage { repo })
 }
 
-struct MainPageRow {
+struct EpicRow {
     pub epic_id: String,
     pub epic_desc: String,
     pub epic_story_count: String,
     pub epic_status: String,
 }
 
-impl MainPageRow {
+impl EpicRow {
     pub fn as_array(&self) -> [&str; 4] {
         [
             self.epic_id.as_str(),
@@ -70,9 +81,9 @@ impl MainPageRow {
     }
 }
 
-impl From<&crate::models::Epic> for MainPageRow {
+impl From<&crate::models::Epic> for EpicRow {
     fn from(epic: &crate::models::Epic) -> Self {
-        MainPageRow {
+        EpicRow {
             epic_id: epic
                 .get_id()
                 .map(|id| id.to_string())
@@ -84,22 +95,45 @@ impl From<&crate::models::Epic> for MainPageRow {
     }
 }
 
+struct StoryRow {
+    desc: String,
+    status: String,
+    assignee: String,
+}
+
+impl StoryRow {
+    pub fn as_array(&self) -> [&str; 3] {
+        [
+            self.desc.as_str(),
+            self.status.as_str(),
+            self.assignee.as_str(),
+        ]
+    }
+}
+
+impl From<&models::Story> for StoryRow {
+    fn from(story: &models::Story) -> Self {
+        StoryRow {
+            desc: story.description.clone(),
+            status: story.status.to_string(),
+            assignee: story.assignee.clone(),
+        }
+    }
+}
+
 struct MainPage {
     repo: repo::EpicRepository,
 }
 
 impl Page for MainPage {
     fn draw(&self) -> Result<String, Box<dyn Debug>> {
-        // Compile time constant, but no idea how to calculate at compile time.
-        const VIEWPORT_WIDTH: usize = 70; // TODO Detect.
-
         let epics = self.repo.iter();
-        let main_page_rows: Vec<MainPageRow> = epics.map(MainPageRow::from).collect();
+        let main_page_rows: Vec<EpicRow> = epics.map(EpicRow::from).collect();
         let rows: Vec<[&str; 4]> = main_page_rows.iter().map(|er| er.as_array()).collect();
         let mut buff = match draw_table(
             "EPICS",
-            calculate_column_widths(VIEWPORT_WIDTH, &COLUMN_NAMES, &rows),
-            COLUMN_NAMES,
+            calculate_column_widths(VIEWPORT_WIDTH, &EPIC_COLUMN_NAMES, &rows),
+            EPIC_COLUMN_NAMES,
             rows,
         ) {
             Err(e) => return Err(Box::new(e)),
@@ -147,12 +181,42 @@ struct EpicDetailsPage {
 
 impl Page for EpicDetailsPage {
     fn draw(&self) -> Result<String, Box<dyn Debug>> {
-        todo!()
+        let epic_row = EpicRow::from(&self.epic);
+        let epic_rows = [epic_row.as_array()];
+        let mut buff = match draw_table(
+            "EPIC",
+            calculate_column_widths(VIEWPORT_WIDTH, &EPIC_COLUMN_NAMES, &epic_rows),
+            EPIC_COLUMN_NAMES,
+            epic_rows,
+        ) {
+            Ok(t) => t,
+            Err(e) => return Err(Box::new(e)),
+        };
+        drop(epic_row);
+
+        buff += "\n\n";
+
+        let story_rows: Vec<StoryRow> = self.epic.stories.iter().map(StoryRow::from).collect();
+        let story_row_arrs: Vec<[&str; 3]> = story_rows.iter().map(|sr| sr.as_array()).collect();
+        let stories_table = match draw_table(
+            "Stories",
+            calculate_column_widths(VIEWPORT_WIDTH, &STORY_COLUMN_NAMES, &story_row_arrs),
+            STORY_COLUMN_NAMES,
+            story_row_arrs,
+        ) {
+            Ok(t) => t,
+            Err(e) => return Err(Box::new(e)),
+        };
+        buff += &stories_table;
+
+        buff += "\n\n\t[p] previous | [u] update epic | [d] delete epic | [c] create story | [:id:] navigate to story\n\n";
+
+        Ok(buff)
     }
 
     fn handle_input(self: Box<Self>, input: &str) -> (Option<Box<dyn Page>>, Result<(), String>) {
         match input.trim() {
-            "q" => (None, Ok(())),
+            "p" => (Some(Box::new(MainPage { repo: self.repo })), Ok(())),
             _ => todo!(),
         }
     }
