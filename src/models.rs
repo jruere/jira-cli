@@ -121,5 +121,5 @@ impl Display for StoryStatus {
 pub struct Story {
     pub description: String,
     pub status: StoryStatus,
-    pub assignee: String,
+    pub assignee: Option<String>,
 }

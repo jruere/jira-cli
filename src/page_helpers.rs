@@ -264,7 +264,11 @@ impl From<&models::Story> for StoryRow {
         StoryRow {
             desc: story.description.clone(),
             status: story.status.to_string(),
-            assignee: story.assignee.clone(),
+            assignee: story
+                .assignee
+                .as_ref()
+                .map(|s| s.clone())
+                .unwrap_or('ø'.to_string()),
         }
     }
 }

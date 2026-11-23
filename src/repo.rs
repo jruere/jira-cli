@@ -36,7 +36,7 @@ impl TryFrom<&models::Epic> for EpicEntry {
 struct StoryEntry {
     description: String,
     status: models::StoryStatus,
-    assignee: String,
+    assignee: Option<String>,
 }
 
 impl From<&models::Story> for StoryEntry {
@@ -266,7 +266,7 @@ mod tests {
         let story = models::Story {
             description: "epic 1".to_owned(),
             status: models::StoryStatus::Open,
-            assignee: "an assignee".to_owned(),
+            assignee: Some("an assignee".to_owned()),
         };
         let mut epic = models::Epic::new("epic 1".to_owned());
         epic.add_story(story).expect("Failed to add story");
@@ -294,7 +294,7 @@ mod tests {
         let story = models::Story {
             description: "epic 1".to_owned(),
             status: models::StoryStatus::Open,
-            assignee: "an assignee".to_owned(),
+            assignee: Some("an assignee".to_owned()),
         };
         let mut epic_1 = models::Epic::new("epic 1".to_owned());
         epic_1.add_story(story).expect("Failed to add story");
@@ -337,7 +337,7 @@ mod tests {
         let story = models::Story {
             description: "epic 1".to_owned(),
             status: models::StoryStatus::Open,
-            assignee: "an assignee".to_owned(),
+            assignee: Some("an assignee".to_owned()),
         };
         let mut epic_1 = models::Epic::new("epic 1".to_owned());
         epic_1.add_story(story).expect("Failed to add story");
