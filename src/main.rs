@@ -25,8 +25,8 @@ fn main() -> Result<(), String> {
         std::io::stdin().read_line(&mut input).map_err(|e| format!("Failed to read user input: {:?}", e))?;
 
         let (next_page_maybe, res) = curr_page.handle_input(input.trim());
-        if res.is_err() {
-            return res;
+        if let Err(e) = res {
+            println!("{}\n", e);
         }
         curr_page = match next_page_maybe {
             None => {
