@@ -35,7 +35,7 @@ fn get_column_string(width: usize, s: &str) -> String {
 pub fn calculate_column_widths<'a, const N: usize, R: Row<N> + 'a>(
     soft_max_width: usize,
     column_names: &R,
-    rows: &[R],
+    rows: &[Box<dyn Row<N>>],
 ) -> [usize; N] {
     let mut widths: Vec<usize> = column_names
         .as_array()
@@ -83,8 +83,8 @@ fn draw_table_title(width: usize, title: &str) -> Result<String, &'static str> {
 }
 // TODO Ensure result has requested width.
 
-fn draw_table_row<'a, const N: usize, R: Row<N> + 'a>(
-    row: &'a R,
+fn draw_table_row<'a, const N: usize>(
+    row: &dyn Row<N>,
     column_widths: [usize; N],
 ) -> Result<String, &'static str> {
     let mut buff = "| ".to_owned();
@@ -101,14 +101,14 @@ fn draw_table_row<'a, const N: usize, R: Row<N> + 'a>(
     Ok(buff)
 }
 
-fn draw_table_rows<'a, const N: usize, R: Row<N> + 'a>(
-    rows: impl Iterator<Item = &'a R>,
+fn draw_table_rows<'a, const N: usize>(
+    rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
     column_widths: [usize; N],
 ) -> Result<String, &'static str> {
     let mut buff = String::new();
 
     for row in rows {
-        buff += &draw_table_row(row, column_widths)?;
+        buff += &draw_table_row(row.as_ref(), column_widths)?;
     }
 
     Ok(buff)
@@ -119,7 +119,7 @@ pub fn draw_table<'a, const N: usize, R: Row<N> + 'a>(
     title: &str,
     column_widths: [usize; N],
     header: &R,
-    rows: impl Iterator<Item = &'a R>,
+    rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
 ) -> Result<String, &'static str> {
     let width = column_widths.iter().sum::<usize>() + 3 * (column_widths.len() - 1) + 4;
 
@@ -185,6 +185,18 @@ mod tests {
 // TODO Add constraint that N > 0.
 pub trait Row<const N: usize>: Index<usize, Output = str> {
     fn as_array(&self) -> [&str; N];
+}
+
+impl From<&models::Epic> for Box<dyn Row<4>> {
+    fn from(epic: &models::Epic) -> Self {
+        Box::new(EpicRow::from(epic))
+    }
+}
+
+impl From<&models::Story> for Box<dyn Row<3>> {
+    fn from(story: &models::Story) -> Self {
+        Box::new(StoryRow::from(story))
+    }
 }
 
 pub struct EpicRow {

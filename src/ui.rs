@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 
 use crate::models;
-use crate::page_helpers::{EpicRow, StoryRow, calculate_column_widths, draw_table};
+use crate::page_helpers::{EpicRow, Row, StoryRow, calculate_column_widths, draw_table};
 use crate::repo;
 
 const VIEWPORT_WIDTH: usize = 70; // TODO Detect.
@@ -59,7 +59,7 @@ struct MainPage {
 impl Page for MainPage {
     fn draw(&self) -> Result<String, Box<dyn Debug>> {
         let epics = self.repo.iter();
-        let epic_rows: Vec<EpicRow> = epics.map(EpicRow::from).collect();
+        let epic_rows: Vec<Box<dyn Row<4>>> = epics.map(<Box<dyn Row<4>>>::from).collect();
         let header = EpicRow {
             epic_id: COLUMN_EPIC_ID.to_owned(),
             epic_desc: COLUMN_EPIC_DESC.to_owned(),
@@ -115,7 +115,7 @@ struct EpicDetailsPage {
 
 impl Page for EpicDetailsPage {
     fn draw(&self) -> Result<String, Box<dyn Debug>> {
-        let epic_rows = [EpicRow::from(&self.epic)];
+        let epic_rows = [<Box<dyn Row<4>>>::from(&self.epic)];
         let epic_header = EpicRow {
             epic_id: COLUMN_EPIC_ID.to_owned(),
             epic_desc: COLUMN_EPIC_DESC.to_owned(),
@@ -137,7 +137,12 @@ impl Page for EpicDetailsPage {
             status: STORY_COLUMN_STATUS.to_owned(),
             assignee: STORY_COLUMN_ASSIGNEE.to_owned(),
         };
-        let story_rows: Vec<StoryRow> = self.epic.stories.iter().map(StoryRow::from).collect();
+        let story_rows: Vec<Box<dyn Row<3>>> = self
+            .epic
+            .stories
+            .iter()
+            .map(<Box<dyn Row<3>>>::from)
+            .collect();
         let stories_table = draw_table(
             "Stories",
             calculate_column_widths(VIEWPORT_WIDTH, &story_header, &story_rows),
