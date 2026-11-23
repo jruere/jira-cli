@@ -32,13 +32,12 @@ fn get_column_string(width: usize, s: &str) -> String {
 // TODO Ensure result has, at least, requested width.
 
 // TODO Require at least one column.
-pub fn calculate_column_widths<'a, const N: usize, R: Row<N> + 'a>(
+pub fn calculate_column_widths<'a, const N: usize>(
     soft_max_width: usize,
-    column_names: &R,
+    header: &[&str; N],
     rows: &[Box<dyn Row<N>>],
 ) -> [usize; N] {
-    let mut widths: Vec<usize> = column_names
-        .as_array()
+    let mut widths: Vec<usize> = header
         .iter()
         .enumerate()
         .map(|(i, name)| {
@@ -84,13 +83,12 @@ fn draw_table_title(width: usize, title: &str) -> Result<String, &'static str> {
 // TODO Ensure result has requested width.
 
 fn draw_table_row<'a, const N: usize>(
-    row: &dyn Row<N>,
+    row: &[&str; N],
     column_widths: [usize; N],
 ) -> Result<String, &'static str> {
     let mut buff = "| ".to_owned();
 
-    // TODO Make the row iterable directly.
-    for (name, col_width) in row.as_array().into_iter().zip(column_widths.iter()) {
+    for (name, col_width) in row.into_iter().zip(column_widths.iter()) {
         buff += &get_column_string(*col_width, name);
         buff += " | ";
     }
@@ -108,17 +106,17 @@ fn draw_table_rows<'a, const N: usize>(
     let mut buff = String::new();
 
     for row in rows {
-        buff += &draw_table_row(row.as_ref(), column_widths)?;
+        buff += &draw_table_row(&row.as_array(), column_widths)?;
     }
 
     Ok(buff)
 }
 
 // TODO Check the type system enforces arrays of same size.
-pub fn draw_table<'a, const N: usize, R: Row<N> + 'a>(
+pub fn draw_table<'a, const N: usize>(
     title: &str,
     column_widths: [usize; N],
-    header: &R,
+    header: &[&str; N],
     rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
 ) -> Result<String, &'static str> {
     let width = column_widths.iter().sum::<usize>() + 3 * (column_widths.len() - 1) + 4;
