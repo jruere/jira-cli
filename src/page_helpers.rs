@@ -1,3 +1,5 @@
+use std::ops::Index;
+
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::models;
@@ -30,12 +32,13 @@ fn get_column_string(width: usize, s: &str) -> String {
 // TODO Ensure result has, at least, requested width.
 
 // TODO Require at least one column.
-pub fn calculate_column_widths<'a, const N: usize>(
+pub fn calculate_column_widths<'a, const N: usize, R: Row<N> + 'a>(
     soft_max_width: usize,
-    column_names: &[&str; N],
-    rows: &[[&str; N]],
+    column_names: &R,
+    rows: &[R],
 ) -> [usize; N] {
     let mut widths: Vec<usize> = column_names
+        .as_array()
         .iter()
         .enumerate()
         .map(|(i, name)| {
@@ -80,18 +83,14 @@ fn draw_table_title(width: usize, title: &str) -> Result<String, &'static str> {
 }
 // TODO Ensure result has requested width.
 
-// TODO Require at least one column. Maybe use verus?
-// TODO Check the type system enforces arrays of same size.
-fn draw_table_row<const N: usize>(
-    column_names: [&str; N],
+fn draw_table_row<'a, const N: usize, R: Row<N> + 'a>(
+    row: &'a R,
     column_widths: [usize; N],
 ) -> Result<String, &'static str> {
-    assert!(column_names.len() > 0);
-    assert!(column_names.len() == column_widths.len());
-
     let mut buff = "| ".to_owned();
 
-    for (name, col_width) in column_names.into_iter().zip(column_widths.iter()) {
+    // TODO Make the row iterable directly.
+    for (name, col_width) in row.as_array().into_iter().zip(column_widths.iter()) {
         buff += &get_column_string(*col_width, name);
         buff += " | ";
     }
@@ -102,10 +101,8 @@ fn draw_table_row<const N: usize>(
     Ok(buff)
 }
 
-// TODO Require at least one column. Maybe use verus?
-// TODO Check the type system enforces arrays of same size.
-fn draw_table_rows<'a, const N: usize>(
-    rows: impl IntoIterator<Item = [&'a str; N]>,
+fn draw_table_rows<'a, const N: usize, R: Row<N> + 'a>(
+    rows: impl Iterator<Item = &'a R>,
     column_widths: [usize; N],
 ) -> Result<String, &'static str> {
     let mut buff = String::new();
@@ -117,18 +114,17 @@ fn draw_table_rows<'a, const N: usize>(
     Ok(buff)
 }
 
-// TODO Require at least one column. Maybe use verus?
 // TODO Check the type system enforces arrays of same size.
-pub fn draw_table<'a, const N: usize>(
+pub fn draw_table<'a, const N: usize, R: Row<N> + 'a>(
     title: &str,
     column_widths: [usize; N],
-    column_names: [&str; N],
-    rows: impl IntoIterator<Item = [&'a str; N]>,
+    header: &R,
+    rows: impl Iterator<Item = &'a R>,
 ) -> Result<String, &'static str> {
     let width = column_widths.iter().sum::<usize>() + 3 * (column_widths.len() - 1) + 4;
 
     let mut buff = draw_table_title(width, title)?;
-    buff += &draw_table_row(column_names, column_widths)?;
+    buff += &draw_table_row(header, column_widths)?;
     buff += &draw_table_rows(rows, column_widths)?;
 
     Ok(buff)
@@ -183,9 +179,11 @@ mod tests {
     }
 }
 
-
 // Row types.
-pub trait Row<const N: usize> {
+
+// TODO Require at least one column. Maybe use verus?
+// TODO Add constraint that N > 0.
+pub trait Row<const N: usize>: Index<usize, Output = str> {
     fn as_array(&self) -> [&str; N];
 }
 
@@ -207,13 +205,13 @@ impl Row<4> for EpicRow {
     }
 }
 
-impl From<&crate::models::Epic> for EpicRow {
-    fn from(epic: &crate::models::Epic) -> Self {
+impl From<&models::Epic> for EpicRow {
+    fn from(epic: &models::Epic) -> Self {
         EpicRow {
             epic_id: epic
                 .get_id()
                 .map(|id| id.to_string())
-                .unwrap_or("?".to_owned()), // TODO Could there be new Epics in the main page?
+                .unwrap_or("?".to_owned()), // New/unsaved Epics.
             epic_desc: epic.description.clone(),
             epic_story_count: epic.stories.len().to_string(),
             epic_status: epic.status().to_string(),
@@ -221,10 +219,24 @@ impl From<&crate::models::Epic> for EpicRow {
     }
 }
 
+impl Index<usize> for EpicRow {
+    type Output = str;
+
+    fn index(&self, index: usize) -> &Self::Output {
+        match index {
+            0 => &self.epic_id,
+            1 => &self.epic_desc,
+            2 => &self.epic_story_count,
+            3 => &self.epic_status,
+            _ => panic!("Out of bounds"),
+        }
+    }
+}
+
 pub struct StoryRow {
-    desc: String,
-    status: String,
-    assignee: String,
+    pub desc: String,
+    pub status: String,
+    pub assignee: String,
 }
 
 impl Row<3> for StoryRow {
@@ -243,6 +255,19 @@ impl From<&models::Story> for StoryRow {
             desc: story.description.clone(),
             status: story.status.to_string(),
             assignee: story.assignee.clone(),
+        }
+    }
+}
+
+impl Index<usize> for StoryRow {
+    type Output = str;
+
+    fn index(&self, index: usize) -> &Self::Output {
+        match index {
+            0 => &self.desc,
+            1 => &self.status,
+            2 => &self.assignee,
+            _ => panic!("Out of bounds"),
         }
     }
 }

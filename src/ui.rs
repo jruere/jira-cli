@@ -1,30 +1,19 @@
 use std::fmt::Debug;
 
 use crate::models;
-use crate::page_helpers::{EpicRow, Row, StoryRow, calculate_column_widths, draw_table};
+use crate::page_helpers::{EpicRow, StoryRow, calculate_column_widths, draw_table};
 use crate::repo;
 
 const VIEWPORT_WIDTH: usize = 70; // TODO Detect.
 
 const COLUMN_EPIC_ID: &str = "Id";
 const COLUMN_EPIC_STORY_COUNT: &str = "Story #";
-const COLUMN_EPIC_STATE: &str = "State";
+const COLUMN_EPIC_STATUS: &str = "Status";
 const COLUMN_EPIC_DESC: &str = "Description";
-const EPIC_COLUMN_NAMES: [&str; 4] = [
-    COLUMN_EPIC_ID,
-    COLUMN_EPIC_DESC,
-    COLUMN_EPIC_STORY_COUNT,
-    COLUMN_EPIC_STATE,
-];
 
 const STORY_COLUMN_DESC: &str = "Description";
 const STORY_COLUMN_STATUS: &str = "Status";
 const STORY_COLUMN_ASSIGNEE: &str = "Assignee";
-const STORY_COLUMN_NAMES: [&str; 3] = [
-    STORY_COLUMN_DESC,
-    STORY_COLUMN_STATUS,
-    STORY_COLUMN_ASSIGNEE,
-];
 
 pub trait Page {
     /***
@@ -70,13 +59,18 @@ struct MainPage {
 impl Page for MainPage {
     fn draw(&self) -> Result<String, Box<dyn Debug>> {
         let epics = self.repo.iter();
-        let main_page_rows: Vec<EpicRow> = epics.map(EpicRow::from).collect();
-        let rows: Vec<[&str; 4]> = main_page_rows.iter().map(|er| er.as_array()).collect();
+        let epic_rows: Vec<EpicRow> = epics.map(EpicRow::from).collect();
+        let header = EpicRow {
+            epic_id: COLUMN_EPIC_ID.to_owned(),
+            epic_desc: COLUMN_EPIC_DESC.to_owned(),
+            epic_status: COLUMN_EPIC_STATUS.to_owned(),
+            epic_story_count: COLUMN_EPIC_STORY_COUNT.to_owned(),
+        };
         let mut buff = draw_table(
             "EPICS",
-            calculate_column_widths(VIEWPORT_WIDTH, &EPIC_COLUMN_NAMES, &rows),
-            EPIC_COLUMN_NAMES,
-            rows,
+            calculate_column_widths(VIEWPORT_WIDTH, &header, &epic_rows),
+            &header,
+            epic_rows.iter(),
         )
         .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
         buff.push_str("\n\t[q] quit | [c] create epic | [:id:] navigate to epic\n");
@@ -121,26 +115,34 @@ struct EpicDetailsPage {
 
 impl Page for EpicDetailsPage {
     fn draw(&self) -> Result<String, Box<dyn Debug>> {
-        let epic_row = EpicRow::from(&self.epic);
-        let epic_rows = [epic_row.as_array()];
+        let epic_rows = [EpicRow::from(&self.epic)];
+        let epic_header = EpicRow {
+            epic_id: COLUMN_EPIC_ID.to_owned(),
+            epic_desc: COLUMN_EPIC_DESC.to_owned(),
+            epic_status: COLUMN_EPIC_STATUS.to_owned(),
+            epic_story_count: COLUMN_EPIC_STORY_COUNT.to_owned(),
+        };
         let mut buff = draw_table(
             "EPIC",
-            calculate_column_widths(VIEWPORT_WIDTH, &EPIC_COLUMN_NAMES, &epic_rows),
-            EPIC_COLUMN_NAMES,
-            epic_rows,
+            calculate_column_widths(VIEWPORT_WIDTH, &epic_header, &epic_rows),
+            &epic_header,
+            epic_rows.iter(),
         )
         .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
-        drop(epic_row);
 
         buff += "\n\n";
 
+        let story_header = StoryRow {
+            desc: STORY_COLUMN_DESC.to_owned(),
+            status: STORY_COLUMN_STATUS.to_owned(),
+            assignee: STORY_COLUMN_ASSIGNEE.to_owned(),
+        };
         let story_rows: Vec<StoryRow> = self.epic.stories.iter().map(StoryRow::from).collect();
-        let story_row_arrs: Vec<[&str; 3]> = story_rows.iter().map(|sr| sr.as_array()).collect();
         let stories_table = draw_table(
             "Stories",
-            calculate_column_widths(VIEWPORT_WIDTH, &STORY_COLUMN_NAMES, &story_row_arrs),
-            STORY_COLUMN_NAMES,
-            story_row_arrs,
+            calculate_column_widths(VIEWPORT_WIDTH, &story_header, &story_rows),
+            &story_header,
+            story_rows.iter(),
         )
         .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
         buff += &stories_table;
