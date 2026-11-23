@@ -146,14 +146,30 @@ impl Page for EpicDetailsPage {
         .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
         buff += &stories_table;
 
-        buff += "\n\n\t[p] previous | [u] update epic | [d] delete epic | [c] create story | [:id:] navigate to story\n\n";
+        buff += "\n\n\t[p] previous | [u] update epic | [d] delete epic | [c] create story | [:pos:] navigate to story\n\n";
 
         Ok(buff)
     }
 
-    fn handle_input(self: Box<Self>, input: &str) -> (Option<Box<dyn Page>>, Result<(), String>) {
+    fn handle_input(mut self: Box<Self>, input: &str) -> (Option<Box<dyn Page>>, Result<(), String>) {
         match input.trim() {
             "p" => (Some(Box::new(MainPage { repo: self.repo })), Ok(())),
+            "u" => {
+                todo!();
+                // (Some(), Ok(()))
+            },
+            "d" => {
+                self.repo.drop(self.epic);
+                (Some(Box::new(MainPage { repo: self.repo })), Ok(()))
+            },
+            "c" => {
+                todo!();
+                // (Some(), Ok(()))
+            },
+            pos_s => match pos_s.parse::<u8>() {
+                Ok(pos) => todo!(),
+                Err(_) => (Some(self), Err("Position must be numeric".to_owned())),
+            },
             _ => todo!(),
         }
     }
