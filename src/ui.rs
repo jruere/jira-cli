@@ -130,15 +130,13 @@ impl Page for MainPage {
         let epics = self.repo.iter();
         let main_page_rows: Vec<EpicRow> = epics.map(EpicRow::from).collect();
         let rows: Vec<[&str; 4]> = main_page_rows.iter().map(|er| er.as_array()).collect();
-        let mut buff = match draw_table(
+        let mut buff = draw_table(
             "EPICS",
             calculate_column_widths(VIEWPORT_WIDTH, &EPIC_COLUMN_NAMES, &rows),
             EPIC_COLUMN_NAMES,
             rows,
-        ) {
-            Err(e) => return Err(Box::new(e)),
-            Ok(t) => t,
-        };
+        )
+        .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
         buff.push_str("\n\t[q] quit | [c] create epic | [:id:] navigate to epic\n");
 
         Ok(buff)
@@ -164,7 +162,7 @@ impl Page for MainPage {
                     Ok(Some(epic)) => (
                         Some(Box::new(EpicDetailsPage {
                             repo: self.repo,
-                            epic: epic,
+                            epic,
                         })),
                         Ok(()),
                     ),
@@ -183,30 +181,26 @@ impl Page for EpicDetailsPage {
     fn draw(&self) -> Result<String, Box<dyn Debug>> {
         let epic_row = EpicRow::from(&self.epic);
         let epic_rows = [epic_row.as_array()];
-        let mut buff = match draw_table(
+        let mut buff = draw_table(
             "EPIC",
             calculate_column_widths(VIEWPORT_WIDTH, &EPIC_COLUMN_NAMES, &epic_rows),
             EPIC_COLUMN_NAMES,
             epic_rows,
-        ) {
-            Ok(t) => t,
-            Err(e) => return Err(Box::new(e)),
-        };
+        )
+        .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
         drop(epic_row);
 
         buff += "\n\n";
 
         let story_rows: Vec<StoryRow> = self.epic.stories.iter().map(StoryRow::from).collect();
         let story_row_arrs: Vec<[&str; 3]> = story_rows.iter().map(|sr| sr.as_array()).collect();
-        let stories_table = match draw_table(
+        let stories_table = draw_table(
             "Stories",
             calculate_column_widths(VIEWPORT_WIDTH, &STORY_COLUMN_NAMES, &story_row_arrs),
             STORY_COLUMN_NAMES,
             story_row_arrs,
-        ) {
-            Ok(t) => t,
-            Err(e) => return Err(Box::new(e)),
-        };
+        )
+        .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
         buff += &stories_table;
 
         buff += "\n\n\t[p] previous | [u] update epic | [d] delete epic | [c] create story | [:id:] navigate to story\n\n";
