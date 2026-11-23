@@ -1,5 +1,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::models;
+
 const ELLIPSIS: &str = "…";
 const ELLIPSIS_ARR: [&str; 1] = [ELLIPSIS];
 
@@ -177,6 +179,70 @@ mod tests {
                 s.graphemes(true).take(3).chain(ELLIPSIS.graphemes(true)).collect::<String>(),
                 actual,
             );
+        }
+    }
+}
+
+
+// Row types.
+pub trait Row<const N: usize> {
+    fn as_array(&self) -> [&str; N];
+}
+
+pub struct EpicRow {
+    pub epic_id: String,
+    pub epic_desc: String,
+    pub epic_story_count: String,
+    pub epic_status: String,
+}
+
+impl Row<4> for EpicRow {
+    fn as_array(&self) -> [&str; 4] {
+        [
+            self.epic_id.as_str(),
+            self.epic_desc.as_str(),
+            self.epic_story_count.as_str(),
+            self.epic_status.as_str(),
+        ]
+    }
+}
+
+impl From<&crate::models::Epic> for EpicRow {
+    fn from(epic: &crate::models::Epic) -> Self {
+        EpicRow {
+            epic_id: epic
+                .get_id()
+                .map(|id| id.to_string())
+                .unwrap_or("?".to_owned()), // TODO Could there be new Epics in the main page?
+            epic_desc: epic.description.clone(),
+            epic_story_count: epic.stories.len().to_string(),
+            epic_status: epic.status().to_string(),
+        }
+    }
+}
+
+pub struct StoryRow {
+    desc: String,
+    status: String,
+    assignee: String,
+}
+
+impl Row<3> for StoryRow {
+    fn as_array(&self) -> [&str; 3] {
+        [
+            self.desc.as_str(),
+            self.status.as_str(),
+            self.assignee.as_str(),
+        ]
+    }
+}
+
+impl From<&models::Story> for StoryRow {
+    fn from(story: &models::Story) -> Self {
+        StoryRow {
+            desc: story.description.clone(),
+            status: story.status.to_string(),
+            assignee: story.assignee.clone(),
         }
     }
 }
