@@ -202,7 +202,7 @@ impl EpicRepository {
      *
      * :returns: whether the Id was in the repository.
      */
-    pub fn drop(&mut self, epic: &models::Epic) {
+    pub fn drop(&mut self, epic: models::Epic) {
         if let Some(id) = epic.get_id() {
             self.id_to_epic.remove(&id);
         }
