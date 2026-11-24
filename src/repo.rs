@@ -60,13 +60,6 @@ impl From<StoryEntry> for models::Story {
 }
 
 #[derive(Debug)]
-pub struct EpicRepository {
-    backing_filename: PathBuf,
-    id_to_epic: HashMap<models::Id, models::Epic>,
-    last_id: models::Id,
-}
-
-#[derive(Debug)]
 pub enum EpicRepositoryError {
     DataError(models::EpicError),
     IoError(io::Error),
@@ -85,6 +78,13 @@ impl From<io::Error> for EpicRepositoryError {
     fn from(err: io::Error) -> Self {
         EpicRepositoryError::IoError(err)
     }
+}
+
+#[derive(Debug)]
+pub struct EpicRepository {
+    backing_filename: PathBuf,
+    id_to_epic: HashMap<models::Id, models::Epic>,
+    last_id: models::Id,
 }
 
 impl EpicRepository {
@@ -187,8 +187,9 @@ impl EpicRepository {
         Ok(self.id_to_epic.get(epic_id).cloned())
     }
 
+    #[must_use]
     pub fn iter(&self) -> hash_map::Values<'_, models::Id, models::Epic> {
-        self.id_to_epic.values()
+         <&Self as IntoIterator>::into_iter(self)
     }
 
     /**
@@ -238,6 +239,16 @@ impl EpicRepository {
         }
 
         drop(epic); // For clippy.
+    }
+}
+
+impl<'a> IntoIterator for &'a EpicRepository {
+    type Item = &'a models::Epic;
+
+    type IntoIter = hash_map::Values<'a, models::Id, models::Epic>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.id_to_epic.values()
     }
 }
 

@@ -55,7 +55,6 @@
       # warnings get resolved.
       allowedLints = [
         "clippy::items_after_test_module"
-        "clippy::iter_without_into_iter"
         "clippy::must_use_candidate"
         "clippy::redundant_else"
         "clippy::uninlined_format_args"
