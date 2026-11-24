@@ -164,6 +164,20 @@ impl Page for EpicDetailsPage {
             "c" => Ok(Some(Box::new(StoryCreationPage {
                 repo: self.repo,
                 epic: self.epic,
+                create_return_page: Box::new(move |mut repo, mut epic, story_maybe| {
+                    if let Some(story) = story_maybe {
+                        epic.add_story(story).expect("Failed to add Story to Epic.");
+                        let id = repo
+                            .insert_or_replace(epic)
+                            .expect("Failed to add updated Epic.");
+                        epic = match repo.lookup(&id) {
+                            Err(e) => panic!("Failed to load saved Epic? Reason: {:?}", e),
+                            Ok(None) => panic!("Saved Epic not present?"),
+                            Ok(Some(epic)) => epic,
+                        };
+                    }
+                    Box::new(EpicDetailsPage { repo, epic })
+                }),
             }))),
             pos_s => match pos_s.parse::<u8>() {
                 Err(_) => Err((self, "Position must be numeric".to_owned())),
@@ -216,6 +230,11 @@ impl Page for EpicCreationPage {
 struct StoryCreationPage {
     repo: repo::EpicRepository,
     epic: models::Epic,
+    /**
+     * Page where to send the new Story, or None if creation was aborted.
+     */
+    create_return_page:
+        Box<dyn FnOnce(repo::EpicRepository, models::Epic, Option<models::Story>) -> Box<dyn Page>>,
 }
 
 impl Page for StoryCreationPage {
@@ -238,6 +257,7 @@ impl Page for StoryCreationPage {
             desc => Ok(Some(Box::new(StoryCreationPage2 {
                 repo: self.repo,
                 epic: self.epic,
+                create_return_page: self.create_return_page,
                 desc: desc.to_owned(),
             }))),
         }
@@ -247,6 +267,11 @@ impl Page for StoryCreationPage {
 struct StoryCreationPage2 {
     repo: repo::EpicRepository,
     epic: models::Epic,
+    /**
+     * Page where to send the new Story, or None if creation was aborted.
+     */
+    create_return_page:
+        Box<dyn FnOnce(repo::EpicRepository, models::Epic, Option<models::Story>) -> Box<dyn Page>>,
     desc: String,
 }
 
@@ -256,35 +281,24 @@ impl Page for StoryCreationPage2 {
     }
 
     fn handle_input(
-        mut self: Box<Self>,
+        self: Box<Self>,
         input: &str,
     ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
         let assignee = match input.trim() {
             "" => None,
             assignee => Some(assignee.to_owned()),
         };
-
-        self.epic
-            .add_story(models::Story {
-                description: self.desc,
-                status: models::StoryStatus::Open,
-                assignee,
-            })
-            .expect("Failed to add Story to Epic.");
-        let id = self
-            .repo
-            .insert_or_replace(self.epic)
-            .expect("Failed to add updated Epic.");
-        let epic = match self.repo.lookup(&id) {
-            Err(e) => panic!("Failed to load saved Epic? Reason: {:?}", e),
-            Ok(None) => panic!("Saved Epic not present?"),
-            Ok(Some(epic)) => epic,
+        let new_story = models::Story {
+            description: self.desc,
+            status: models::StoryStatus::Open,
+            assignee,
         };
 
-        Ok(Some(Box::new(EpicDetailsPage {
-            repo: self.repo,
-            epic,
-        })))
+        Ok(Some((self.create_return_page)(
+            self.repo,
+            self.epic,
+            Some(new_story),
+        )))
     }
 }
 
@@ -303,6 +317,7 @@ impl Page for StoryDetailsPage {
             Assignee: {}
 
             [p] previous | [u] update story | [d] delete story
+
             ",
             self.story_index + 1,
             story.description,
@@ -322,7 +337,29 @@ impl Page for StoryDetailsPage {
                 repo: self.repo,
                 epic: self.epic,
             }))),
-            "u" => todo!(),
+            "u" => {
+                let story_index = self.story_index;
+                Ok(Some(Box::new(StoryCreationPage {
+                    repo: self.repo,
+                    epic: self.epic,
+                    create_return_page: Box::new(move |mut repo, mut epic, story_maybe| {
+                        if let Some(story) = story_maybe {
+                            epic.stories[story_index] = story;
+                            let id = repo.insert_or_replace(epic).expect("Failed to update epic in repo.");
+                            epic = match repo.lookup(&id) {
+                                Err(e) => panic!("Failed to retrieve saved epic. Error: {:?}", e),
+                                Ok(None) => panic!("Failed to find just saved epic."),
+                                Ok(Some(epic)) => epic,
+                            };
+                        }
+
+                        Box::new(EpicDetailsPage {
+                            repo,
+                            epic,
+                        })
+                    }),
+                })))
+            }
             "d" => {
                 self.epic.stories.remove(self.story_index);
 
