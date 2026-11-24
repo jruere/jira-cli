@@ -194,19 +194,19 @@ impl From<&models::Story> for Box<dyn Row<3>> {
 }
 
 pub struct EpicRow {
-    pub epic_id: String,
-    pub epic_desc: String,
-    pub epic_story_count: String,
-    pub epic_status: String,
+    pub id: String,
+    pub desc: String,
+    pub story_count: String,
+    pub status: String,
 }
 
 impl Row<4> for EpicRow {
     fn as_array(&self) -> [&str; 4] {
         [
-            self.epic_id.as_str(),
-            self.epic_desc.as_str(),
-            self.epic_story_count.as_str(),
-            self.epic_status.as_str(),
+            self.id.as_str(),
+            self.desc.as_str(),
+            self.story_count.as_str(),
+            self.status.as_str(),
         ]
     }
 }
@@ -214,13 +214,13 @@ impl Row<4> for EpicRow {
 impl From<&models::Epic> for EpicRow {
     fn from(epic: &models::Epic) -> Self {
         EpicRow {
-            epic_id: epic.get_id().map_or(
+            id: epic.get_id().map_or(
                 "?".to_owned(), // New/unsaved Epics.
                 |id| id.to_string(),
             ),
-            epic_desc: epic.description.clone(),
-            epic_story_count: epic.stories.len().to_string(),
-            epic_status: epic.status().to_string(),
+            desc: epic.description.clone(),
+            story_count: epic.stories.len().to_string(),
+            status: epic.status().to_string(),
         }
     }
 }
@@ -230,10 +230,10 @@ impl Index<usize> for EpicRow {
 
     fn index(&self, index: usize) -> &Self::Output {
         match index {
-            0 => &self.epic_id,
-            1 => &self.epic_desc,
-            2 => &self.epic_story_count,
-            3 => &self.epic_status,
+            0 => &self.id,
+            1 => &self.desc,
+            2 => &self.story_count,
+            3 => &self.status,
             _ => panic!("Out of bounds"),
         }
     }
