@@ -166,10 +166,20 @@ impl Page for EpicDetailsPage {
                 epic: self.epic,
             }))),
             pos_s => match pos_s.parse::<u8>() {
-                Ok(pos) => todo!(),
                 Err(_) => Err((self, "Position must be numeric".to_owned())),
+                Ok(pos) => {
+                    let pos = pos as usize;
+                    if pos > self.epic.stories.len() || pos == 0 {
+                        Err((self, "The position (base 1) is invalid.\n\n".to_owned()))
+                    } else {
+                        Ok(Some(Box::new(StoryDetailsPage {
+                            repo: self.repo,
+                            epic: self.epic,
+                            story_index: pos - 1,
+                        })))
+                    }
+                }
             },
-            _ => todo!(),
         }
     }
 }
@@ -275,5 +285,46 @@ impl Page for StoryCreationPage2 {
             repo: self.repo,
             epic,
         })))
+    }
+}
+
+struct StoryDetailsPage {
+    repo: repo::EpicRepository,
+    epic: models::Epic,
+    story_index: usize,
+}
+
+impl Page for StoryDetailsPage {
+    fn draw(&self) -> Result<String, Box<dyn Debug>> {
+        let story = &self.epic.stories[self.story_index];
+        Ok(format!(
+            "Story in position {}:
+            Description: {}
+            Assignee: {}
+
+            [p] previous | [u] update story | [d] delete story
+            ",
+            self.story_index + 1,
+            story.description,
+            match &story.assignee {
+                None => "",
+                Some(assignee) => assignee,
+            },
+        ))
+    }
+
+    fn handle_input(
+        self: Box<Self>,
+        input: &str,
+    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
+        match input.trim() {
+            "p" => Ok(Some(Box::new(EpicDetailsPage {
+                repo: self.repo,
+                epic: self.epic,
+            }))),
+            "u" => todo!(),
+            "d" => todo!(),
+            _ => Err((self, "Unknown option.".to_owned())),
+        }
     }
 }
