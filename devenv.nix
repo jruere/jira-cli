@@ -54,8 +54,6 @@
       # enforced until they are fixed; remove entries from this list as the
       # warnings get resolved.
       allowedLints = [
-        "clippy::from_over_into"
-        "clippy::into_iter_on_ref"
         "clippy::items_after_test_module"
         "clippy::iter_without_into_iter"
         "clippy::must_use_candidate"

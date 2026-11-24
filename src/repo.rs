@@ -49,12 +49,12 @@ impl From<&models::Story> for StoryEntry {
     }
 }
 
-impl Into<models::Story> for StoryEntry {
-    fn into(self) -> models::Story {
+impl From<StoryEntry> for models::Story {
+    fn from(entry: StoryEntry) -> Self {
         models::Story {
-            description: self.description,
-            status: self.status,
-            assignee: self.assignee,
+            description: entry.description,
+            status: entry.status,
+            assignee: entry.assignee,
         }
     }
 }
@@ -143,7 +143,7 @@ impl EpicRepository {
 
             let mut epic = models::Epic::new(entry.description).with_id(entry.id)?;
             for story_entry in entry.stories {
-                epic.add_story(Into::into(story_entry))?;
+                epic.add_story(story_entry.into())?;
             }
             id_to_epic.insert(entry.id, epic);
         }
