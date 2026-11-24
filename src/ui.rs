@@ -254,30 +254,26 @@ impl Page for StoryCreationPage2 {
             assignee => Some(assignee.to_owned()),
         };
 
-        // TODO Borked.
-        let res = match self.epic.add_story(models::Story {
-            description: self.desc,
-            status: models::StoryStatus::Open,
-            assignee,
-        }) {
-            Err(e) => Err(format!("Failed to add Story to Epic. Reason: {:?}", e)),
-            Ok(()) => match self.repo.insert_or_replace(self.epic) {
-                Err(e) => panic!("Failed to add save updated Epic. Reason: {:?}", e),
-                Ok(id) => match self.repo.lookup(&id) {
-                    Err(e) => panic!("Failed to load saved Epic? Reason: {:?}", e),
-                    Ok(None) => panic!("Saved Epic not present?"),
-                    Ok(Some(epic)) => {
-                        self.epic = epic;
-
-                        Ok(())
-                    }
-                },
-            },
+        self.epic
+            .add_story(models::Story {
+                description: self.desc,
+                status: models::StoryStatus::Open,
+                assignee,
+            })
+            .expect("Failed to add Story to Epic.");
+        let id = self
+            .repo
+            .insert_or_replace(self.epic)
+            .expect("Failed to add updated Epic.");
+        let epic = match self.repo.lookup(&id) {
+            Err(e) => panic!("Failed to load saved Epic? Reason: {:?}", e),
+            Ok(None) => panic!("Saved Epic not present?"),
+            Ok(Some(epic)) => epic,
         };
 
         Ok(Some(Box::new(EpicDetailsPage {
             repo: self.repo,
-            epic: self.epic,
+            epic,
         })))
     }
 }
