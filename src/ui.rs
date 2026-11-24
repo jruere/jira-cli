@@ -53,7 +53,7 @@ pub trait Page {
          */
         self: Box<Self>,
         input: &str,
-    ) -> (Option<Box<dyn Page>>, Result<(), String>);
+    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)>;
 }
 
 /***
@@ -83,30 +83,27 @@ impl Page for MainPage {
         Ok(buff)
     }
 
-    fn handle_input(self: Box<Self>, input: &str) -> (Option<Box<dyn Page>>, Result<(), String>) {
+    fn handle_input(
+        self: Box<Self>,
+        input: &str,
+    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
         match input.trim() {
-            "c" => (Some(Box::new(EpicCreationPage { repo: self.repo })), Ok(())),
+            "c" => Ok(Some(Box::new(EpicCreationPage { repo: self.repo }))),
             "q" => match self.repo.save() {
-                Err(e) => (
-                    Some(self),
-                    Err(format!("Failed to save changes! Error: {:?}", e)),
-                ),
-                Ok(()) => (None, Ok(())),
+                Err(e) => Err((self, format!("Failed to save changes! Error: {:?}", e))),
+                Ok(()) => Ok(None),
             },
             epic_id_maybe => match epic_id_maybe.parse::<models::Id>() {
-                Err(..) => (Some(self), Err("Epic ID must be a number.".to_owned())),
+                Err(..) => Err((self, "Epic ID must be a number.".to_owned())),
                 Ok(epic_id) => match self.repo.lookup(&epic_id) {
-                    Err(e) => (Some(self), Err(format!("Unexpected error: {:?}", e))),
-                    Ok(None) => (Some(self), Err(format!("Unknown Epic {}.", epic_id))),
+                    Err(e) => Err((self, format!("Unexpected error: {:?}", e))),
+                    Ok(None) => Err((self, format!("Unknown Epic {}.", epic_id))),
                     // Only need a reference, but then the EpicRepository cannot be moved.
                     // The borrow checker is pretty blunt, failing for all branches.
-                    Ok(Some(epic)) => (
-                        Some(Box::new(EpicDetailsPage {
-                            repo: self.repo,
-                            epic,
-                        })),
-                        Ok(()),
-                    ),
+                    Ok(Some(epic)) => Ok(Some(Box::new(EpicDetailsPage {
+                        repo: self.repo,
+                        epic: epic,
+                    }))),
                 },
             },
         }
@@ -154,27 +151,23 @@ impl Page for EpicDetailsPage {
     fn handle_input(
         mut self: Box<Self>,
         input: &str,
-    ) -> (Option<Box<dyn Page>>, Result<(), String>) {
+    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
         match input.trim() {
-            "p" => (Some(Box::new(MainPage { repo: self.repo })), Ok(())),
+            "p" => Ok(Some(Box::new(MainPage { repo: self.repo }))),
             "u" => {
                 todo!();
-                // (Some(), Ok(()))
             }
             "d" => {
                 self.repo.drop(self.epic);
-                (Some(Box::new(MainPage { repo: self.repo })), Ok(()))
+                Ok(Some(Box::new(MainPage { repo: self.repo })))
             }
-            "c" => (
-                Some(Box::new(StoryCreationPage {
-                    repo: self.repo,
-                    epic: self.epic,
-                })),
-                Ok(()),
-            ),
+            "c" => Ok(Some(Box::new(StoryCreationPage {
+                repo: self.repo,
+                epic: self.epic,
+            }))),
             pos_s => match pos_s.parse::<u8>() {
                 Ok(pos) => todo!(),
-                Err(_) => (Some(self), Err("Position must be numeric".to_owned())),
+                Err(_) => Err((self, "Position must be numeric".to_owned())),
             },
             _ => todo!(),
         }
@@ -193,7 +186,7 @@ impl Page for EpicCreationPage {
     fn handle_input(
         mut self: Box<Self>,
         input: &str,
-    ) -> (Option<Box<dyn Page>>, Result<(), String>) {
+    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
         match input.trim() {
             "" => println!("User aborted."),
             desc => {
@@ -201,15 +194,12 @@ impl Page for EpicCreationPage {
                     .repo
                     .insert_or_replace(models::Epic::new(desc.to_owned()));
                 if let Err(e) = res {
-                    return (
-                        Some(self),
-                        Err(format!("Failed to insert new epic ({:?}).", e)),
-                    );
+                    return Err((self, format!("Failed to insert new epic ({:?}).", e)));
                 }
             }
         }
 
-        (Some(Box::new(MainPage { repo: self.repo })), Ok(()))
+        Ok(Some(Box::new(MainPage { repo: self.repo })))
     }
 }
 
@@ -223,26 +213,23 @@ impl Page for StoryCreationPage {
         Ok("Story description: ".to_owned())
     }
 
-    fn handle_input(self: Box<Self>, input: &str) -> (Option<Box<dyn Page>>, Result<(), String>) {
+    fn handle_input(
+        self: Box<Self>,
+        input: &str,
+    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
         match input.trim() {
             "" => {
                 println!("User aborted.");
-                (
-                    Some(Box::new(EpicDetailsPage {
-                        repo: self.repo,
-                        epic: self.epic,
-                    })),
-                    Ok(()),
-                )
-            }
-            desc => (
-                Some(Box::new(StoryCreationPage2 {
+                Ok(Some(Box::new(EpicDetailsPage {
                     repo: self.repo,
                     epic: self.epic,
-                    desc: desc.to_owned(),
-                })),
-                Ok(()),
-            ),
+                })))
+            }
+            desc => Ok(Some(Box::new(StoryCreationPage2 {
+                repo: self.repo,
+                epic: self.epic,
+                desc: desc.to_owned(),
+            }))),
         }
     }
 }
@@ -261,12 +248,13 @@ impl Page for StoryCreationPage2 {
     fn handle_input(
         mut self: Box<Self>,
         input: &str,
-    ) -> (Option<Box<dyn Page>>, Result<(), String>) {
+    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
         let assignee = match input.trim() {
             "" => None,
             assignee => Some(assignee.to_owned()),
         };
 
+        // TODO Borked.
         let res = match self.epic.add_story(models::Story {
             description: self.desc,
             status: models::StoryStatus::Open,
@@ -287,12 +275,9 @@ impl Page for StoryCreationPage2 {
             },
         };
 
-        (
-            Some(Box::new(EpicDetailsPage {
-                repo: self.repo,
-                epic: self.epic,
-            })),
-            res,
-        )
+        Ok(Some(Box::new(EpicDetailsPage {
+            repo: self.repo,
+            epic: self.epic,
+        })))
     }
 }

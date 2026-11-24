@@ -24,16 +24,16 @@ fn main() -> Result<(), String> {
         input.clear();
         std::io::stdin().read_line(&mut input).map_err(|e| format!("Failed to read user input: {:?}", e))?;
 
-        let (next_page_maybe, res) = curr_page.handle_input(input.trim());
-        if let Err(e) = res {
-            println!("{}\n", e);
-        }
-        curr_page = match next_page_maybe {
-            None => {
+        curr_page = match curr_page.handle_input(input.trim()) {
+            Err((curr_page, err_msg)) => {
+                println!("{}", err_msg);
+                curr_page
+            }
+            Ok(None) => {
                 println!("OK, bye!");
                 break Ok(());
             }
-            Some(next_page) => next_page,
+            Ok(Some(next_page)) => next_page,
         };
     }
 }
