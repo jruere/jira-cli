@@ -166,10 +166,9 @@ impl Page for EpicDetailsPage {
         match input.trim() {
             "p" => Ok(Some(Box::new(MainPage { repo: self.repo }))),
             "u" => Ok(Some(Box::new(PromptPage {
-                prompt: "New epic description: ".to_owned(),
-                create_return_page: Box::new(|desc_maybe| match desc_maybe {
-                    None => Err((self, "User aborted.".to_owned())),
-                    Some(desc) => {
+                prompt: "New epic description (empty keeps previous): ".to_owned(),
+                create_return_page: Box::new(|desc_maybe| {
+                    if let Some(desc) = desc_maybe {
                         self.epic.description = desc;
                         let id = self
                             .repo
@@ -180,9 +179,9 @@ impl Page for EpicDetailsPage {
                             Ok(None) => panic!("Not found epic just added."),
                             Ok(Some(epic)) => epic,
                         };
-
-                        Ok(Some(self))
                     }
+
+                    Ok(Some(self))
                 }),
             }))),
             "d" => {
@@ -299,43 +298,40 @@ impl Page for StoryDetailsPage {
                 repo: self.repo,
                 epic: self.epic,
             }))),
-            // TODO Empty keeps previous value.
             "u" => {
                 Ok(Some(Box::new(PromptPage {
-                    prompt: "New description: ".to_owned(),
+                    prompt: "New description (empty keeps previous): ".to_owned(),
                     create_return_page: Box::new(move |desc_maybe| {
-                        match desc_maybe {
-                            None => Err((self, "Update aborted.".to_owned())),
-                            Some(desc) => Ok(Some(Box::new(PromptPage {
-                                prompt: "New assignee: ".to_owned(),
-                                create_return_page: Box::new(|assignee_maybe| {
-                                    // TODO Update status.
+                        Ok(Some(Box::new(PromptPage {
+                            prompt: "New assignee: ".to_owned(),
+                            create_return_page: Box::new(|assignee_maybe| {
+                                // TODO Update status.
 
-                                    let story = self
-                                        .epic
-                                        .stories
-                                        .get_mut(self.story_index)
-                                        .expect("Story being updated disappeared.");
+                                let story = self
+                                    .epic
+                                    .stories
+                                    .get_mut(self.story_index)
+                                    .expect("Story being updated disappeared.");
+                                if let Some(desc) = desc_maybe {
                                     story.description = desc;
-                                    story.assignee = assignee_maybe;
+                                }
+                                story.assignee = assignee_maybe;
 
-                                    let id = self
-                                        .repo
-                                        .insert_or_replace(self.epic)
-                                        .expect("Error updating Epic in repo.");
-                                    self.epic = match self.repo.lookup(&id) {
-                                        Err(e) => panic!(
-                                            "Error retrieving just stored Epic. Error: {:?}",
-                                            e
-                                        ),
-                                        Ok(None) => panic!("Epic just stored was not found."),
-                                        Ok(Some(epic)) => epic,
-                                    };
+                                let id = self
+                                    .repo
+                                    .insert_or_replace(self.epic)
+                                    .expect("Error updating Epic in repo.");
+                                self.epic = match self.repo.lookup(&id) {
+                                    Err(e) => {
+                                        panic!("Error retrieving just stored Epic. Error: {:?}", e)
+                                    }
+                                    Ok(None) => panic!("Epic just stored was not found."),
+                                    Ok(Some(epic)) => epic,
+                                };
 
-                                    Ok(Some(self))
-                                }),
-                            }))),
-                        }
+                                Ok(Some(self))
+                            }),
+                        })))
                     }),
                 })))
             }
