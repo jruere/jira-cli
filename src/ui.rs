@@ -101,14 +101,14 @@ impl Page for MainPage {
                 }),
             }))),
             "q" => match self.repo.save() {
-                Err(e) => Err((self, format!("Failed to save changes! Error: {:?}", e))),
+                Err(e) => panic!("Failed to save changes! Error: {:?}", e),
                 Ok(()) => Ok(None),
             },
             epic_id_maybe => match epic_id_maybe.parse::<models::Id>() {
                 Err(..) => Err((self, "Epic ID must be a number.".to_owned())),
                 Ok(epic_id) => match self.repo.lookup(&epic_id) {
-                    Err(e) => Err((self, format!("Unexpected error: {:?}", e))),
-                    Ok(None) => Err((self, format!("Unknown Epic {}.", epic_id))),
+                    Err(e) => panic!("Error loading epic which was just saved. Error: {:?}", e),
+                    Ok(None) => panic!("Epic just saved was not found."),
                     // Only need a reference, but then the EpicRepository cannot be moved.
                     // The borrow checker is pretty blunt, failing for all branches.
                     Ok(Some(epic)) => Ok(Some(Box::new(EpicDetailsPage {
