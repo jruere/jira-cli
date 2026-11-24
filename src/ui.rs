@@ -267,6 +267,48 @@ struct StoryDetailsPage {
     story_index: usize,
 }
 
+impl StoryDetailsPage {
+    fn handle_update(
+        mut self: Box<Self>,
+        desc: Option<String>,
+        assignee: Option<String>,
+        status: Option<String>,
+    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
+        let story = self
+            .epic
+            .stories
+            .get_mut(self.story_index)
+            .expect("Story being updated disappeared.");
+        if let Some(desc) = desc {
+            story.description = desc;
+        }
+        if let Some(status) = status {
+            story.status = match status.as_str() {
+                "O" => models::StoryStatus::Open,
+                "I" => models::StoryStatus::InProgress,
+                "R" => models::StoryStatus::Resolved,
+                "C" => models::StoryStatus::Closed,
+                _ => return Err((self, "Invalid status code.".to_owned())),
+            };
+        }
+        story.assignee = assignee;
+
+        let id = self
+            .repo
+            .insert_or_replace(self.epic)
+            .expect("Error updating Epic in repo.");
+        self.epic = match self.repo.lookup(&id) {
+            Err(e) => {
+                panic!("Error retrieving just stored Epic. Error: {:?}", e)
+            }
+            Ok(None) => panic!("Epic just stored was not found."),
+            Ok(Some(epic)) => epic,
+        };
+
+        Ok(Some(self))
+    }
+}
+
 impl Page for StoryDetailsPage {
     fn draw(&self) -> Result<String, Box<dyn Debug>> {
         let story = &self.epic.stories[self.story_index];
@@ -276,9 +318,7 @@ impl Page for StoryDetailsPage {
             Assignee: {}
             Status: {}
 
- [p] previous | [u] update story | [d] delete story
-
-            ",
+ [p] previous | [u] update story | [d] delete story\n\n",
             self.story_index + 1,
             story.description,
             match &story.assignee {
@@ -298,43 +338,22 @@ impl Page for StoryDetailsPage {
                 repo: self.repo,
                 epic: self.epic,
             }))),
-            "u" => {
-                Ok(Some(Box::new(PromptPage {
-                    prompt: "New description (empty keeps previous): ".to_owned(),
-                    create_return_page: Box::new(move |desc_maybe| {
-                        Ok(Some(Box::new(PromptPage {
-                            prompt: "New assignee: ".to_owned(),
-                            create_return_page: Box::new(|assignee_maybe| {
-                                // TODO Update status.
-
-                                let story = self
-                                    .epic
-                                    .stories
-                                    .get_mut(self.story_index)
-                                    .expect("Story being updated disappeared.");
-                                if let Some(desc) = desc_maybe {
-                                    story.description = desc;
-                                }
-                                story.assignee = assignee_maybe;
-
-                                let id = self
-                                    .repo
-                                    .insert_or_replace(self.epic)
-                                    .expect("Error updating Epic in repo.");
-                                self.epic = match self.repo.lookup(&id) {
-                                    Err(e) => {
-                                        panic!("Error retrieving just stored Epic. Error: {:?}", e)
-                                    }
-                                    Ok(None) => panic!("Epic just stored was not found."),
-                                    Ok(Some(epic)) => epic,
-                                };
-
-                                Ok(Some(self))
-                            }),
-                        })))
-                    }),
-                })))
-            }
+            "u" => Ok(Some(Box::new(PromptPage {
+                prompt: "New description (empty keeps previous): ".to_owned(),
+                create_return_page: Box::new(move |desc_maybe| {
+                    Ok(Some(Box::new(PromptPage {
+                        prompt: "New assignee: ".to_owned(),
+                        create_return_page: Box::new(|assignee_maybe| {
+                            Ok(Some(Box::new(PromptPage {
+                                prompt: "New status (O, I, R, C): ".to_owned(),
+                                create_return_page: Box::new(|status_maybe| {
+                                    self.handle_update(desc_maybe, assignee_maybe, status_maybe)
+                                }),
+                            })))
+                        }),
+                    })))
+                }),
+            }))),
             "d" => {
                 self.epic.stories.remove(self.story_index);
 
