@@ -94,7 +94,7 @@ impl Page for MainPage {
                     None => Err((self, "User aborted.".to_owned())),
                     Some(epic_desc) => {
                         match self.repo.insert_or_replace(models::Epic::new(epic_desc)) {
-                            Err(e) => Err((self, format!("Failed to insert new epic ({:?}).", e))),
+                            Err(e) => panic!("Failed to insert new epic ({:?}).", e),
                             Ok(..) => Ok(Some(self)),
                         }
                     }
