@@ -314,7 +314,7 @@ impl Page for StoryDetailsPage {
     }
 
     fn handle_input(
-        self: Box<Self>,
+        mut self: Box<Self>,
         input: &str,
     ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
         match input.trim() {
@@ -323,7 +323,14 @@ impl Page for StoryDetailsPage {
                 epic: self.epic,
             }))),
             "u" => todo!(),
-            "d" => todo!(),
+            "d" => {
+                self.epic.stories.remove(self.story_index);
+
+                Ok(Some(Box::new(EpicDetailsPage {
+                    repo: self.repo,
+                    epic: self.epic,
+                })))
+            }
             _ => Err((self, "Unknown option.".to_owned())),
         }
     }
