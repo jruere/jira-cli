@@ -15,7 +15,7 @@ fn get_column_string(width: usize, s: &str) -> String {
         res = s
             .graphemes(true)
             .take(width - 1)
-            .chain(ELLIPSIS_ARR.into_iter())
+            .chain(ELLIPSIS_ARR)
             .collect();
     } else {
         res = s.to_owned();
@@ -32,7 +32,7 @@ fn get_column_string(width: usize, s: &str) -> String {
 // TODO Ensure result has, at least, requested width.
 
 // TODO Require at least one column.
-pub fn calculate_column_widths<'a, const N: usize>(
+pub fn calculate_column_widths<const N: usize>(
     soft_max_width: usize,
     header: &[&str; N],
     rows: &[Box<dyn Row<N>>],
@@ -66,29 +66,25 @@ pub fn calculate_column_widths<'a, const N: usize>(
     }
 
     let mut res = [0; N];
-    for i in 0..res.len() {
-        res[i] = widths[i];
-    }
+    res.copy_from_slice(&widths[..N]);
+
     res
 }
 
-fn draw_table_title(width: usize, title: &str) -> Result<String, &'static str> {
+fn draw_table_title(width: usize, title: &str) -> String {
     let title = format!(" {} ", title);
 
     // -2 for spaces around title.
     let title_sep = "-".repeat((width - title.len() - 2) / 2);
 
-    Ok(format!("{} {} {}\n", title_sep, title, title_sep,))
+    format!("{} {} {}\n", title_sep, title, title_sep)
 }
 // TODO Ensure result has requested width.
 
-fn draw_table_row<'a, const N: usize>(
-    row: &[&str; N],
-    column_widths: [usize; N],
-) -> Result<String, &'static str> {
+fn draw_table_row<const N: usize>(row: &[&str; N], column_widths: [usize; N]) -> String {
     let mut buff = "| ".to_owned();
 
-    for (name, col_width) in row.into_iter().zip(column_widths.iter()) {
+    for (name, col_width) in row.iter().zip(column_widths.iter()) {
         buff += &get_column_string(*col_width, name);
         buff += " | ";
     }
@@ -96,20 +92,20 @@ fn draw_table_row<'a, const N: usize>(
     buff.truncate(buff.len() - ' '.len_utf8()); // Last space.
     buff.push('\n');
 
-    Ok(buff)
+    buff
 }
 
 fn draw_table_rows<'a, const N: usize>(
     rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
     column_widths: [usize; N],
-) -> Result<String, &'static str> {
+) -> String {
     let mut buff = String::new();
 
     for row in rows {
-        buff += &draw_table_row(&row.as_array(), column_widths)?;
+        buff += &draw_table_row(&row.as_array(), column_widths);
     }
 
-    Ok(buff)
+    buff
 }
 
 // TODO Check the type system enforces arrays of same size.
@@ -118,14 +114,14 @@ pub fn draw_table<'a, const N: usize>(
     column_widths: [usize; N],
     header: &[&str; N],
     rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
-) -> Result<String, &'static str> {
+) -> String {
     let width = column_widths.iter().sum::<usize>() + 3 * (column_widths.len() - 1) + 4;
 
-    let mut buff = draw_table_title(width, title)?;
-    buff += &draw_table_row(header, column_widths)?;
-    buff += &draw_table_rows(rows, column_widths)?;
+    let mut buff = draw_table_title(width, title);
+    buff += &draw_table_row(header, column_widths);
+    buff += &draw_table_rows(rows, column_widths);
 
-    Ok(buff)
+    buff
 }
 
 #[cfg(test)]
@@ -218,10 +214,10 @@ impl Row<4> for EpicRow {
 impl From<&models::Epic> for EpicRow {
     fn from(epic: &models::Epic) -> Self {
         EpicRow {
-            epic_id: epic
-                .get_id()
-                .map(|id| id.to_string())
-                .unwrap_or("?".to_owned()), // New/unsaved Epics.
+            epic_id: epic.get_id().map_or(
+                "?".to_owned(), // New/unsaved Epics.
+                |id| id.to_string(),
+            ),
             epic_desc: epic.description.clone(),
             epic_story_count: epic.stories.len().to_string(),
             epic_status: epic.status().to_string(),
@@ -264,11 +260,7 @@ impl From<&models::Story> for StoryRow {
         StoryRow {
             desc: story.description.clone(),
             status: story.status.to_string(),
-            assignee: story
-                .assignee
-                .as_ref()
-                .map(|s| s.clone())
-                .unwrap_or('ø'.to_string()),
+            assignee: story.assignee.clone().unwrap_or('ø'.to_string()),
         }
     }
 }

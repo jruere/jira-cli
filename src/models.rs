@@ -35,6 +35,7 @@ pub enum EpicError {
 }
 
 impl Epic {
+    #[must_use]
     pub fn new(description: String) -> Self {
         Self {
             id: None,
@@ -43,10 +44,18 @@ impl Epic {
         }
     }
 
+    #[must_use]
     pub fn get_id(&self) -> Option<Id> {
         self.id // TODO How to only make visible to repo?
     }
 
+    /**
+     * Returns the Epic with the given Id.
+     *
+     * # Errors
+     *
+     * When an Id is already set, it cannot be changed.
+     */
     pub fn with_id(mut self, id: Id) -> Result<Epic, EpicError> {
         if self.id.is_some() {
             return Err(EpicError::EpicAlreadyWithId(self, id));
@@ -56,37 +65,40 @@ impl Epic {
         Ok(self)
     }
 
+    #[must_use]
     pub fn status(&self) -> EpicStatus {
         let statuses = self.stories.iter().map(|story| story.status);
         statuses
-            .fold(None, Self::fold_status)
+            .fold(None, |acc, status| Some(Self::fold_status(acc, status)))
             .unwrap_or(EpicStatus::Open)
     }
 
-    fn fold_status(epic_status: Option<EpicStatus>, status: StoryStatus) -> Option<EpicStatus> {
-        Some(match status {
+    #[must_use]
+    fn fold_status(epic_status: Option<EpicStatus>, status: StoryStatus) -> EpicStatus {
+        match status {
             StoryStatus::Open => epic_status.unwrap_or(EpicStatus::Open),
             StoryStatus::InProgress => EpicStatus::InProgress,
             StoryStatus::Resolved | StoryStatus::Closed => match epic_status {
-                None => EpicStatus::Done,
-                Some(EpicStatus::Done) => EpicStatus::Done,
-                Some(EpicStatus::InProgress) => EpicStatus::InProgress,
-                Some(EpicStatus::Open) => EpicStatus::InProgress,
+                None | Some(EpicStatus::Done) => EpicStatus::Done,
+                Some(EpicStatus::InProgress | EpicStatus::Open) => EpicStatus::InProgress,
             },
-        })
+        }
     }
 
-    /***
+    /**
      * Assigns the Story to the Epic.
      *
      * The description is used as identity. TODO: This is dumb.
+     *
+     * # Errors
+     *
+     * Duplicate Story descriptions are not allowed.
      */
     pub fn add_story(&mut self, new_story: Story) -> Result<(), EpicError> {
         let is_new = self
             .stories
             .iter()
-            .filter(|epic_story| epic_story.description == new_story.description)
-            .next()
+            .find(|epic_story| epic_story.description == new_story.description)
             .is_none();
         if !is_new {
             return Err(EpicError::DuplicateStory(new_story));

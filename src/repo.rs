@@ -88,6 +88,13 @@ impl From<io::Error> for EpicRepositoryError {
 }
 
 impl EpicRepository {
+    /**
+     * Creates a repository from the backing file, or creates a new file for an empty repository.
+     *
+     * # Errors
+     *
+     * The file could not be read, written, or created.
+     */
     pub fn new(backing_filename: &Path) -> Result<Self, EpicRepositoryError> {
         let backing_filename = backing_filename.to_owned();
         // Check file is usable as backing file.
@@ -95,6 +102,7 @@ impl EpicRepository {
             .create(true)
             .read(true)
             .write(true)
+            .truncate(false)
             .open(&backing_filename)?;
 
         let (last_id, id_to_epic) = match fs::read_to_string(&backing_filename) {
@@ -151,6 +159,13 @@ impl EpicRepository {
             .map_err(|e| EpicRepositoryError::UnexpectedError(Box::new(e)))
     }
 
+    /**
+     * Saves the data in the repository to the backing file.
+     *
+     * # Errors
+     *
+     * Failure to write to the backing file.
+     */
     pub fn save(&self) -> Result<(), EpicRepositoryError> {
         let data = self.to_json()?;
         fs::write(&self.backing_filename, data)?;
@@ -158,17 +173,32 @@ impl EpicRepository {
         Ok(())
     }
 
+    /**
+     * Returns a copy of an Epic from the repository, by Id.
+     *
+     * # Errors
+     *
+     * There was an error retrieving the Epic.
+     */
     pub fn lookup(
         &self,
         epic_id: &models::Id,
     ) -> Result<Option<models::Epic>, EpicRepositoryError> {
-        Ok(self.id_to_epic.get(epic_id).map(|epic| epic.clone()))
+        Ok(self.id_to_epic.get(epic_id).cloned())
     }
 
     pub fn iter(&self) -> hash_map::Values<'_, models::Id, models::Epic> {
         self.id_to_epic.values()
     }
 
+    /**
+     * If the epic does not have an Id, then it's added.
+     * Otherwise, it's replaced.
+     *
+     * # Errors
+     *
+     * The Epic could not be added, for some reason.
+     */
     pub fn insert_or_replace(
         &mut self,
         mut epic: models::Epic,
@@ -206,6 +236,8 @@ impl EpicRepository {
         if let Some(id) = epic.get_id() {
             self.id_to_epic.remove(&id);
         }
+
+        drop(epic); // For clippy.
     }
 }
 
@@ -244,7 +276,7 @@ mod tests {
 
     #[test]
     fn when_db_contents_are_invalid_then_it_fails_with_parse_error() {
-        let (_, _, result) = create_repo(r#"{ asdfasdfasdf }"#);
+        let (_, _, result) = create_repo("{ asdfasdfasdf }");
 
         match result {
             Err(EpicRepositoryError::ParseError(..)) => (),

@@ -26,16 +26,26 @@ const STORY_HEADER: [&str; 3] = [
     STORY_COLUMN_ASSIGNEE,
 ];
 
+type OptionalPage = Option<Box<dyn Page>>;
+type HandleInputResult = Result<OptionalPage, (Box<dyn Page>, String)>;
+
+#[must_use]
 pub trait Page {
-    /***
+    /**
      * Renders the page to a string. It will contain a list of actions users
      * can take (ex: navigate to epic detail page, create story, delete
      * epic, etc.)
+     * 
+     * # Errors
+     *
+     * Returns Err for fatal errors, but help debug and allow cleanup.
      */
     fn draw(&self) -> Result<String, Box<dyn Debug>>;
 
-    /***
+    /**
      * Handles user input, producing the next Page.
+     *
+     * # Errors
      *
      * On error, the current page and an error message are returned. It's necessary to return
      * the current page, as it's moved.
@@ -53,7 +63,7 @@ pub trait Page {
          */
         self: Box<Self>,
         input: &str,
-    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)>;
+    ) -> HandleInputResult;
 }
 
 /***
@@ -76,8 +86,7 @@ impl Page for MainPage {
             calculate_column_widths(VIEWPORT_WIDTH, &EPIC_HEADER, &epic_rows),
             &EPIC_HEADER,
             epic_rows.iter(),
-        )
-        .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
+        );
         buff.push_str("\n\t[q] quit | [c] create epic | [:id:] navigate to epic\n");
 
         Ok(buff)
@@ -86,7 +95,7 @@ impl Page for MainPage {
     fn handle_input(
         mut self: Box<Self>,
         input: &str,
-    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
+    ) -> HandleInputResult {
         match input.trim() {
             "c" => Ok(Some(Box::new(PromptPage {
                 prompt: "\nEnter epic description: ".to_owned(),
@@ -113,7 +122,7 @@ impl Page for MainPage {
                     // The borrow checker is pretty blunt, failing for all branches.
                     Ok(Some(epic)) => Ok(Some(Box::new(EpicDetailsPage {
                         repo: self.repo,
-                        epic: epic,
+                        epic,
                     }))),
                 },
             },
@@ -134,8 +143,7 @@ impl Page for EpicDetailsPage {
             calculate_column_widths(VIEWPORT_WIDTH, &EPIC_HEADER, &epic_rows),
             &EPIC_HEADER,
             epic_rows.iter(),
-        )
-        .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
+        );
 
         buff += "\n\n";
 
@@ -150,8 +158,7 @@ impl Page for EpicDetailsPage {
             calculate_column_widths(VIEWPORT_WIDTH, &STORY_HEADER, &story_rows),
             &STORY_HEADER,
             story_rows.iter(),
-        )
-        .map_err(|e| Box::new(e) as Box<dyn Debug>)?;
+        );
         buff += &stories_table;
 
         buff += "\n\n\t[p] previous | [u] update epic | [d] delete epic | [c] create story | [:pos:] navigate to story\n\n";
@@ -162,7 +169,7 @@ impl Page for EpicDetailsPage {
     fn handle_input(
         mut self: Box<Self>,
         input: &str,
-    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
+    ) -> HandleInputResult {
         match input.trim() {
             "p" => Ok(Some(Box::new(MainPage { repo: self.repo }))),
             "u" => Ok(Some(Box::new(PromptPage {
@@ -240,7 +247,7 @@ impl Page for EpicDetailsPage {
 struct PromptPage {
     prompt: String,
     create_return_page:
-        Box<dyn FnOnce(Option<String>) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)>>,
+        Box<dyn FnOnce(Option<String>) -> HandleInputResult>,
 }
 
 impl Page for PromptPage {
@@ -248,10 +255,7 @@ impl Page for PromptPage {
         Ok(self.prompt.clone())
     }
 
-    fn handle_input(
-        self: Box<Self>,
-        input: &str,
-    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
+    fn handle_input(self: Box<Self>, input: &str) -> HandleInputResult {
         let input_maybe = match input.trim() {
             "" => None,
             input => Some(input.to_owned()),
@@ -273,7 +277,7 @@ impl StoryDetailsPage {
         desc: Option<String>,
         assignee: Option<String>,
         status: Option<String>,
-    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
+    ) -> HandleInputResult {
         let story = self
             .epic
             .stories
@@ -332,7 +336,7 @@ impl Page for StoryDetailsPage {
     fn handle_input(
         mut self: Box<Self>,
         input: &str,
-    ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
+    ) -> HandleInputResult {
         match input.trim() {
             "p" => Ok(Some(Box::new(EpicDetailsPage {
                 repo: self.repo,

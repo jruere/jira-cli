@@ -19,7 +19,7 @@ fn main() -> Result<(), String> {
                 print!("{}", drawn);
                 std::io::stdout().flush().map_err(|e| format!("Failed to flush stdout?? Error: {}", e))?;
             },
-        };
+        }
 
         input.clear();
         std::io::stdin().read_line(&mut input).map_err(|e| format!("Failed to read user input: {:?}", e))?;
