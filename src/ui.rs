@@ -165,9 +165,26 @@ impl Page for EpicDetailsPage {
     ) -> Result<Option<Box<dyn Page>>, (Box<dyn Page>, String)> {
         match input.trim() {
             "p" => Ok(Some(Box::new(MainPage { repo: self.repo }))),
-            "u" => {
-                todo!();
-            }
+            "u" => Ok(Some(Box::new(PromptPage {
+                prompt: "New epic description: ".to_owned(),
+                create_return_page: Box::new(|desc_maybe| match desc_maybe {
+                    None => Err((self, "User aborted.".to_owned())),
+                    Some(desc) => {
+                        self.epic.description = desc;
+                        let id = self
+                            .repo
+                            .insert_or_replace(self.epic)
+                            .expect("Failed to insert new epic.");
+                        self.epic = match self.repo.lookup(&id) {
+                            Err(e) => panic!("Error looking up epic just added. Error: {:?}", e),
+                            Ok(None) => panic!("Not found epic just added."),
+                            Ok(Some(epic)) => epic,
+                        };
+
+                        Ok(Some(self))
+                    }
+                }),
+            }))),
             "d" => {
                 self.repo.drop(self.epic);
                 Ok(Some(Box::new(MainPage { repo: self.repo })))
@@ -282,6 +299,7 @@ impl Page for StoryDetailsPage {
                 repo: self.repo,
                 epic: self.epic,
             }))),
+            // TODO Empty keeps previous value.
             "u" => {
                 Ok(Some(Box::new(PromptPage {
                     prompt: "New description: ".to_owned(),
