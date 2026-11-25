@@ -54,8 +54,6 @@
       # enforced until they are fixed; remove entries from this list as the
       # warnings get resolved.
       allowedLints = [
-        "clippy::items_after_test_module"
-        "clippy::must_use_candidate"
         "clippy::redundant_else"
         "clippy::uninlined_format_args"
       ];
