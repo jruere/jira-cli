@@ -12,6 +12,9 @@ unicode-segmentation = "1.13.3"
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 
+# TODO There's a todo!() which triggers this.
+redundant_else = "allow"
+
 # Inlined format args result in inconsistent inlining,
 # as only variables can be inlined, not expressions.
 uninlined_format_args = "allow"
