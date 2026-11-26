@@ -4,25 +4,17 @@ use std::path::Path;
 use jira_cli::repo;
 use jira_cli::ui;
 
-fn main() -> Result<(), String> {
-    let repo = match repo::EpicRepository::new(Path::new("/tmp/db.json")) {
-        Err(e) => return Err(format!("Failed to open repository: {:?}", e)),
-        Ok(repo) => repo,
-    };
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let repo = repo::EpicRepository::new(Path::new("/tmp/db.json"))?;
     let mut curr_page: Box<dyn ui::Page> = ui::new(repo);
     let mut input = String::new();
 
     loop {
-        match curr_page.draw() {
-            Err(e) => return Err(format!("Repository error: {:?}", e)),
-            Ok(drawn) => {
-                print!("{}", drawn);
-                std::io::stdout().flush().map_err(|e| format!("Failed to flush stdout?? Error: {}", e))?;
-            },
-        }
+        print!("{}", curr_page.draw()?);
+        std::io::stdout().flush()?;
 
         input.clear();
-        std::io::stdin().read_line(&mut input).map_err(|e| format!("Failed to read user input: {:?}", e))?;
+        std::io::stdin().read_line(&mut input)?;
 
         curr_page = match curr_page.handle_input(input.trim()) {
             Err((curr_page, err_msg)) => {

@@ -1,6 +1,5 @@
 use std::collections::{HashMap, hash_map};
 use std::error::Error;
-use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
@@ -27,7 +26,7 @@ impl TryFrom<&models::Epic> for EpicEntry {
                     epic
                 )))?,
             description: epic.description.clone(),
-            stories: epic.stories.iter().map(StoryEntry::from).collect(),
+            stories: epic.stories.iter().map(StoryEntry::from).collect(), // TODO Implicit from?
         })
     }
 }
@@ -59,25 +58,18 @@ impl From<StoryEntry> for models::Story {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EpicRepositoryError {
-    DataError(models::EpicError),
-    IoError(io::Error),
-    ParseError(Box<dyn Error>),
+    #[error(transparent)]
+    DataError(#[from] models::EpicError),
+    #[error("error related to backing file")]
+    IoError(#[from] io::Error),
+    #[error("corrupted contents of backing file")]
+    ParseError(#[source] Box<dyn Error>),
+    #[error("failed to serialize Epic: {:?}", .0)]
     SerializationError(String),
-    UnexpectedError(Box<dyn Debug>),
-}
-
-impl From<models::EpicError> for EpicRepositoryError {
-    fn from(err: models::EpicError) -> Self {
-        EpicRepositoryError::DataError(err)
-    }
-}
-
-impl From<io::Error> for EpicRepositoryError {
-    fn from(err: io::Error) -> Self {
-        EpicRepositoryError::IoError(err)
-    }
+    #[error("{}", .0)]
+    UnexpectedError(String, #[source] Box<dyn Error>),
 }
 
 #[derive(Debug)]
@@ -154,9 +146,14 @@ impl EpicRepository {
     fn to_json(&self) -> Result<String, EpicRepositoryError> {
         let epics = self.id_to_epic.values();
         let entry_results = epics.map(EpicEntry::try_from);
-        let entries = entry_results.collect::<Result<Vec<EpicEntry>, EpicRepositoryError>>()?;
-        serde_json::to_string(&entries)
-            .map_err(|e| EpicRepositoryError::UnexpectedError(Box::new(e)))
+        let entries = entry_results.collect::<Result<Vec<EpicEntry>, EpicRepositoryError>>()?; // TODO How preserve iter?
+
+        serde_json::to_string(&entries).map_err(|e| {
+            EpicRepositoryError::UnexpectedError(
+                format!("failed to serialize {} entries", entries.len()),
+                Box::new(e),
+            )
+        })
     }
 
     /**
@@ -189,7 +186,7 @@ impl EpicRepository {
 
     #[must_use]
     pub fn iter(&self) -> hash_map::Values<'_, models::Id, models::Epic> {
-         <&Self as IntoIterator>::into_iter(self)
+        <&Self as IntoIterator>::into_iter(self)
     }
 
     /**
@@ -392,8 +389,7 @@ mod tests {
             .expect("Error on lookup epic 1 which was just stored")
             .expect("Epic 1, just added, not found");
         db.save().expect("Failed to save with one epic");
-        let mut db =
-            EpicRepository::new(&filename).expect("Failed to load for the second time");
+        let mut db = EpicRepository::new(&filename).expect("Failed to load for the second time");
         let epic_2 = models::Epic::new("epic 2".to_owned());
         let id_2 = db
             .insert_or_replace(epic_2)

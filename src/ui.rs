@@ -1,4 +1,4 @@
-use std::fmt::Debug;
+use std::error::Error;
 
 use crate::models;
 use crate::page_helpers::{Row, calculate_column_widths, draw_table};
@@ -40,7 +40,7 @@ pub trait Page {
      *
      * Returns Err for fatal errors, but help debug and allow cleanup.
      */
-    fn draw(&self) -> Result<String, Box<dyn Debug>>;
+    fn draw(&self) -> Result<String, Box<dyn Error>>;
 
     /**
      * Handles user input, producing the next Page.
@@ -78,7 +78,7 @@ struct MainPage {
 }
 
 impl Page for MainPage {
-    fn draw(&self) -> Result<String, Box<dyn Debug>> {
+    fn draw(&self) -> Result<String, Box<dyn Error>> {
         let epics = self.repo.iter();
         let epic_rows: Vec<Box<dyn Row<4>>> = epics.map(<Box<dyn Row<4>>>::from).collect();
         let mut buff = draw_table(
@@ -136,7 +136,7 @@ struct EpicDetailsPage {
 }
 
 impl Page for EpicDetailsPage {
-    fn draw(&self) -> Result<String, Box<dyn Debug>> {
+    fn draw(&self) -> Result<String, Box<dyn Error>> {
         let epic_rows = [<Box<dyn Row<4>>>::from(&self.epic)];
         let mut buff = draw_table(
             "EPIC",
@@ -251,7 +251,7 @@ struct PromptPage {
 }
 
 impl Page for PromptPage {
-    fn draw(&self) -> Result<String, Box<dyn Debug>> {
+    fn draw(&self) -> Result<String, Box<dyn Error>> {
         Ok(self.prompt.clone())
     }
 
@@ -314,7 +314,7 @@ impl StoryDetailsPage {
 }
 
 impl Page for StoryDetailsPage {
-    fn draw(&self) -> Result<String, Box<dyn Debug>> {
+    fn draw(&self) -> Result<String, Box<dyn Error>> {
         let story = &self.epic.stories[self.story_index];
         Ok(format!(
             "Story in position {}:

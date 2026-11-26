@@ -28,9 +28,11 @@ pub struct Epic {
     pub stories: Vec<Story>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EpicError {
+    #[error("a Story with the same description is already in this Epic: {:?}", .0.description)]
     DuplicateStory(Story),
+    #[error("Epic already has Id so it cannot be set: {:?}", .0)]
     EpicAlreadyWithId(Epic, Id),
 }
 
