@@ -1,0 +1,5 @@
+[alias]
+# Lint the library, binaries, tests, examples and benches in one go.
+# The pre-commit hook runs the same target set; this makes it easy to
+# reproduce locally with `cargo clippy-all`.
+clippy-all = "clippy --all-targets"
