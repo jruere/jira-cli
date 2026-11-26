@@ -45,19 +45,11 @@
   # https://devenv.sh/git-hooks/
   # git-hooks.hooks.shellcheck.enable = true;
 
+  # Lint levels and allowed lints are configured in Cargo.toml, so the hook and
+  # a local `cargo clippy-all` use the same rules.
   git-hooks.hooks.clippy = {
     enable = true;
-    settings = {
-      denyWarnings = true;
-      extraArgs = "--all-targets";
-      # Lints that currently fire on the existing code base. They are not
-      # enforced until they are fixed; remove entries from this list as the
-      # warnings get resolved.
-      allowedLints = [
-        "clippy::redundant_else"
-        "clippy::uninlined_format_args"
-      ];
-    };
+    settings.extraArgs = "--all-targets";
   };
 
   # See full reference at https://devenv.sh/reference/options/

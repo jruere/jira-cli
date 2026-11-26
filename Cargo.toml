@@ -18,6 +18,10 @@ redundant_else = "allow"
 # as only variables can be inlined, not expressions.
 uninlined_format_args = "allow"
 
+# Fail on warnings everywhere, matching the pre-commit hook.
+[lints.rust]
+warnings = "deny"
+
 [dev-dependencies]
 proptest = "1.12.0"
 tempfile = "3.27.0"
