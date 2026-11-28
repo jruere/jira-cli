@@ -35,7 +35,7 @@ pub trait Page {
      * Renders the page to a string. It will contain a list of actions users
      * can take (ex: navigate to epic detail page, create story, delete
      * epic, etc.)
-     * 
+     *
      * # Errors
      *
      * Returns Err for fatal errors, but help debug and allow cleanup.
@@ -92,10 +92,7 @@ impl Page for MainPage {
         Ok(buff)
     }
 
-    fn handle_input(
-        mut self: Box<Self>,
-        input: &str,
-    ) -> HandleInputResult {
+    fn handle_input(mut self: Box<Self>, input: &str) -> HandleInputResult {
         match input.trim() {
             "c" => Ok(Some(Box::new(PromptPage {
                 prompt: "\nEnter epic description: ".to_owned(),
@@ -166,10 +163,7 @@ impl Page for EpicDetailsPage {
         Ok(buff)
     }
 
-    fn handle_input(
-        mut self: Box<Self>,
-        input: &str,
-    ) -> HandleInputResult {
+    fn handle_input(mut self: Box<Self>, input: &str) -> HandleInputResult {
         match input.trim() {
             "p" => Ok(Some(Box::new(MainPage { repo: self.repo }))),
             "u" => Ok(Some(Box::new(PromptPage {
@@ -246,8 +240,7 @@ impl Page for EpicDetailsPage {
 
 struct PromptPage {
     prompt: String,
-    create_return_page:
-        Box<dyn FnOnce(Option<String>) -> HandleInputResult>,
+    create_return_page: Box<dyn FnOnce(Option<String>) -> HandleInputResult>,
 }
 
 impl Page for PromptPage {
@@ -333,10 +326,7 @@ impl Page for StoryDetailsPage {
         ))
     }
 
-    fn handle_input(
-        mut self: Box<Self>,
-        input: &str,
-    ) -> HandleInputResult {
+    fn handle_input(mut self: Box<Self>, input: &str) -> HandleInputResult {
         match input.trim() {
             "p" => Ok(Some(Box::new(EpicDetailsPage {
                 repo: self.repo,
