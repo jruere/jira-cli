@@ -77,7 +77,7 @@ fn draw_table_title(width: usize, title: &str) -> String {
 }
 // TODO Ensure result has requested width.
 
-fn draw_table_row<const N: usize>(row: &[&str; N], column_widths: [usize; N]) -> String {
+fn draw_table_row<const N: usize>(row: &[&str; N], column_widths: &[usize; N]) -> String {
     let mut buff = "| ".to_owned();
 
     for (name, col_width) in row.iter().zip(column_widths.iter()) {
@@ -93,7 +93,7 @@ fn draw_table_row<const N: usize>(row: &[&str; N], column_widths: [usize; N]) ->
 
 fn draw_table_rows<'a, const N: usize>(
     rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
-    column_widths: [usize; N],
+    column_widths: &[usize; N],
 ) -> String {
     let mut buff = String::new();
 
@@ -107,7 +107,7 @@ fn draw_table_rows<'a, const N: usize>(
 // TODO Check the type system enforces arrays of same size.
 pub fn draw_table<'a, const N: usize>(
     title: &str,
-    column_widths: [usize; N],
+    column_widths: &[usize; N],
     header: &[&str; N],
     rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
 ) -> String {
