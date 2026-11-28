@@ -140,11 +140,11 @@ impl From<&models::Story> for Box<dyn Row<3>> {
     }
 }
 
-pub struct EpicRow {
-    pub id: String,
-    pub desc: String,
-    pub story_count: String,
-    pub status: String,
+struct EpicRow {
+    id: String,
+    desc: String,
+    story_count: String,
+    status: String,
 }
 
 impl Row<4> for EpicRow {
@@ -186,10 +186,10 @@ impl Index<usize> for EpicRow {
     }
 }
 
-pub struct StoryRow {
-    pub desc: String,
-    pub status: String,
-    pub assignee: String,
+struct StoryRow {
+    desc: String,
+    status: String,
+    assignee: String,
 }
 
 impl Row<3> for StoryRow {
