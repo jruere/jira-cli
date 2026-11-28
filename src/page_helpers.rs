@@ -5,7 +5,6 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::models;
 
 const ELLIPSIS: &str = "…";
-const ELLIPSIS_ARR: [&str; 1] = [ELLIPSIS];
 
 fn get_column_string(width: usize, s: &str) -> String {
     let grapheme_cluster_count = s.graphemes(true).count();
@@ -15,7 +14,7 @@ fn get_column_string(width: usize, s: &str) -> String {
         res = s
             .graphemes(true)
             .take(width - 1)
-            .chain(ELLIPSIS_ARR)
+            .chain(std::iter::once(ELLIPSIS))
             .collect();
     } else {
         res = s.to_owned();
