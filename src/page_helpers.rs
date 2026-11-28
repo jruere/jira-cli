@@ -71,10 +71,7 @@ pub fn calculate_column_widths<const N: usize>(
 }
 
 fn draw_table_title(width: usize, title: &str) -> String {
-    let title = format!(" {} ", title);
-
-    // -2 for spaces around title.
-    let title_sep = "-".repeat((width - title.len() - 2) / 2);
+    let title_sep = "-".repeat((width - title.len()) / 2);
 
     format!("{} {} {}\n", title_sep, title, title_sep)
 }
