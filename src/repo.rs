@@ -199,10 +199,9 @@ impl EpicRepository {
      */
     pub fn insert_or_replace(
         &mut self,
-        mut epic: models::Epic,
+        epic: models::Epic,
     ) -> Result<models::Id, EpicRepositoryError> {
-        let id;
-        (id, epic) = self.get_or_set_id(epic);
+        let (id, epic) = self.get_or_set_id(epic);
 
         self.id_to_epic.insert(id, epic);
 
