@@ -22,7 +22,7 @@ impl Display for EpicStatus {
 }
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct Epic {
+pub struct Epic { // TODO Implement typed state for draft vs saved.
     id: Option<Id>, // None when never persisted.
     pub description: String,
     pub stories: Vec<Story>,
@@ -76,7 +76,7 @@ impl Epic {
     }
 
     #[must_use]
-    fn fold_status(epic_status: Option<EpicStatus>, status: StoryStatus) -> EpicStatus {
+    fn fold_status(epic_status: Option<EpicStatus>, status: StoryStatus) -> EpicStatus {  // TODO proptest.
         match status {
             StoryStatus::Open => epic_status.unwrap_or(EpicStatus::Open),
             StoryStatus::InProgress => EpicStatus::InProgress,

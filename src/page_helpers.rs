@@ -21,7 +21,7 @@ fn get_column_string(width: usize, s: &str) -> String {
 
         if width > grapheme_cluster_count {
             for _ in 0..(width - grapheme_cluster_count) {
-                res.push(' ');
+                res.push(' '); // TODO See about format!("{s:<width$}").
             }
         }
     }
@@ -64,10 +64,8 @@ pub fn calculate_column_widths<const N: usize>(
         }
     }
 
-    let mut res = [0; N];
-    res.copy_from_slice(&widths[..N]);
-
-    res
+    // The size is correct, N, so the unwrap is safe.
+    widths.try_into().unwrap()
 }
 
 fn draw_table_title(width: usize, title: &str) -> String {
@@ -124,6 +122,7 @@ pub fn draw_table<'a, const N: usize>(
 
 // TODO Require at least one column. Maybe use verus?
 // TODO Add constraint that N > 0.
+// TODO Require Iterator, and drop `as_array`.
 pub trait Row<const N: usize>: Index<usize, Output = str> {
     fn as_array(&self) -> [&str; N];
 }
