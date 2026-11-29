@@ -21,7 +21,7 @@ impl TryFrom<&models::Epic> for EpicEntry {
         Ok(Self {
             id: epic
                 .get_id()
-                .ok_or(EpicRepositoryError::SerializationError(format!(
+                .ok_or(EpicRepositoryError::Serialization(format!(
                     "Missing ID: {:?}",
                     epic
                 )))?,
@@ -61,15 +61,15 @@ impl From<StoryEntry> for models::Story {
 #[derive(Debug, thiserror::Error)]
 pub enum EpicRepositoryError {
     #[error(transparent)]
-    DataError(#[from] models::EpicError),
+    Data(#[from] models::EpicError),
     #[error("error related to backing file")]
-    IoError(#[from] io::Error),
+    Io(#[from] io::Error),
     #[error("corrupted contents of backing file")]
-    ParseError(#[source] Box<dyn Error>),
+    Parse(#[source] Box<dyn Error>),
     #[error("failed to serialize Epic: {:?}", .0)]
-    SerializationError(String),
+    Serialization(String),
     #[error("{}", .0)]
-    UnexpectedError(String, #[source] Box<dyn Error>),
+    Unexpected(String, #[source] Box<dyn Error>),
 }
 
 #[derive(Debug)]
@@ -126,7 +126,7 @@ impl EpicRepository {
         let epic_entries: Vec<EpicEntry> = if data.is_empty() {
             vec![]
         } else {
-            serde_json::from_str(data).map_err(|e| EpicRepositoryError::ParseError(Box::new(e)))?
+            serde_json::from_str(data).map_err(|e| EpicRepositoryError::Parse(Box::new(e)))?
         };
         for entry in epic_entries {
             if entry.id > last_id {
@@ -149,7 +149,7 @@ impl EpicRepository {
         let entries = entry_results.collect::<Result<Vec<EpicEntry>, EpicRepositoryError>>()?; // TODO How preserve iter?
 
         serde_json::to_string(&entries).map_err(|e| {
-            EpicRepositoryError::UnexpectedError(
+            EpicRepositoryError::Unexpected(
                 format!("failed to serialize {} entries", entries.len()),
                 Box::new(e),
             )
@@ -277,7 +277,7 @@ mod tests {
         let result = EpicRepository::new(Path::new("/forbidden"));
 
         match result {
-            Err(EpicRepositoryError::IoError(..)) => (),
+            Err(EpicRepositoryError::Io(..)) => (),
             _ => panic!("Unexpected result: {:?}", result),
         }
     }
@@ -287,7 +287,7 @@ mod tests {
         let (_, _, result) = create_repo("{ asdfasdfasdf }");
 
         match result {
-            Err(EpicRepositoryError::ParseError(..)) => (),
+            Err(EpicRepositoryError::Parse(..)) => (),
             _ => panic!("Unexpected result: {:?}", result),
         }
     }
