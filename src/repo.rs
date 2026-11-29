@@ -184,8 +184,7 @@ impl EpicRepository {
         Ok(self.id_to_epic.get(epic_id).cloned())
     }
 
-    #[must_use]
-    pub fn iter(&self) -> hash_map::Values<'_, models::Id, models::Epic> {
+    pub fn iter(&self) -> impl Iterator<Item = &models::Epic> {
         <&Self as IntoIterator>::into_iter(self)
     }
 
