@@ -30,7 +30,7 @@ type OptionalPage = Option<Box<dyn Page>>;
 type HandleInputResult = Result<OptionalPage, (Box<dyn Page>, String)>;
 
 #[must_use]
-pub trait Page {
+pub trait Page { // TODO Try passing the Repository instead of owning it.
     /**
      * Renders the page to a string. It will contain a list of actions users
      * can take (ex: navigate to epic detail page, create story, delete
@@ -107,7 +107,7 @@ impl Page for MainPage {
                 }),
             }))),
             "q" => match self.repo.save() {
-                Err(e) => panic!("Failed to save changes! Error: {:?}", e),
+                Err(e) => panic!("Failed to save changes! Error: {:?}", e),  // TODO Return err, and don't quit.
                 Ok(()) => Ok(None),
             },
             epic_id_maybe => match epic_id_maybe.parse::<models::Id>() {
