@@ -120,7 +120,7 @@ pub fn draw_table<'a, const N: usize>(
 
 // Row types.
 
-// TODO Require at least one column. Maybe use verus?
+// TODO Require at least one column. Maybe use kani?
 // TODO Add constraint that N > 0.
 // TODO Require Iterator, and drop `as_array`.
 pub trait Row<const N: usize>: Index<usize, Output = str> {
