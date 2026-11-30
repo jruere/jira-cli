@@ -19,12 +19,10 @@ impl TryFrom<&models::Epic> for EpicEntry {
 
     fn try_from(epic: &models::Epic) -> Result<Self, Self::Error> {
         Ok(Self {
-            id: epic
-                .get_id()
-                .ok_or(EpicRepositoryError::Serialization(format!(
-                    "Missing ID: {:?}",
-                    epic
-                )))?,
+            id: epic.id().ok_or(EpicRepositoryError::Serialization(format!(
+                "Missing ID: {:?}",
+                epic
+            )))?,
             description: epic.description.clone(),
             stories: epic.stories.iter().map(StoryEntry::from).collect(), // TODO Implicit from?
         })
@@ -196,10 +194,7 @@ impl EpicRepository {
      *
      * The Epic could not be added, for some reason.
      */
-    pub fn insert_or_replace(
-        &mut self,
-        epic: models::Epic,
-    ) -> Result<models::Id, EpicRepositoryError> {
+    pub fn upsert(&mut self, epic: models::Epic) -> Result<models::Id, EpicRepositoryError> {
         let (id, epic) = self.get_or_set_id(epic);
 
         self.id_to_epic.insert(id, epic);
@@ -214,7 +209,7 @@ impl EpicRepository {
     }
 
     fn get_or_set_id(&mut self, epic: models::Epic) -> (models::Id, models::Epic) {
-        match epic.get_id() {
+        match epic.id() {
             None => {
                 let id = self.inc_and_return_id();
                 (id, epic.with_id(id).unwrap()) // The epic does not have an ID.
@@ -229,7 +224,7 @@ impl EpicRepository {
      * :returns: whether the Id was in the repository.
      */
     pub fn drop(&mut self, epic: models::Epic) {
-        if let Some(id) = epic.get_id() {
+        if let Some(id) = epic.id() {
             self.id_to_epic.remove(&id);
         }
 
@@ -308,7 +303,7 @@ mod tests {
         };
         let mut epic = models::Epic::new("epic 1".to_owned());
         epic.add_story(story).expect("Failed to add story");
-        let id = db.insert_or_replace(epic).expect("Failed to insert epic");
+        let id = db.upsert(epic).expect("Failed to insert epic");
         let epic = db
             .lookup(&id)
             .expect("Error on lookup epic which was just stored")
@@ -336,17 +331,13 @@ mod tests {
         };
         let mut epic_1 = models::Epic::new("epic 1".to_owned());
         epic_1.add_story(story).expect("Failed to add story");
-        let id_1 = db
-            .insert_or_replace(epic_1)
-            .expect("Failed to insert epic 1");
+        let id_1 = db.upsert(epic_1).expect("Failed to insert epic 1");
         let epic_1 = db
             .lookup(&id_1)
             .expect("Error on lookup epic 1 which was just stored")
             .expect("Epic 1, just added, not found");
         let epic_2 = models::Epic::new("epic 2".to_owned());
-        let id_2 = db
-            .insert_or_replace(epic_2)
-            .expect("Failed to insert epic 2");
+        let id_2 = db.upsert(epic_2).expect("Failed to insert epic 2");
         let epic_2 = db
             .lookup(&id_2)
             .expect("Error on lookup epic 2 which was just stored")
@@ -379,9 +370,7 @@ mod tests {
         };
         let mut epic_1 = models::Epic::new("epic 1".to_owned());
         epic_1.add_story(story).expect("Failed to add story");
-        let id_1 = db
-            .insert_or_replace(epic_1)
-            .expect("Failed to insert epic 1");
+        let id_1 = db.upsert(epic_1).expect("Failed to insert epic 1");
         let epic_1 = db
             .lookup(&id_1)
             .expect("Error on lookup epic 1 which was just stored")
@@ -389,9 +378,7 @@ mod tests {
         db.save().expect("Failed to save with one epic");
         let mut db = EpicRepository::new(&filename).expect("Failed to load for the second time");
         let epic_2 = models::Epic::new("epic 2".to_owned());
-        let id_2 = db
-            .insert_or_replace(epic_2)
-            .expect("Failed to insert epic 2");
+        let id_2 = db.upsert(epic_2).expect("Failed to insert epic 2");
         let epic_2 = db
             .lookup(&id_2)
             .expect("Error on lookup epic 2 which was just stored")

@@ -160,7 +160,7 @@ impl Row<4> for EpicRow {
 impl From<&models::Epic> for EpicRow {
     fn from(epic: &models::Epic) -> Self {
         EpicRow {
-            id: epic.get_id().map_or(
+            id: epic.id().map_or(
                 "?".to_owned(), // New/unsaved Epics.
                 |id| id.to_string(),
             ),

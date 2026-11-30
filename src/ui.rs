@@ -99,7 +99,7 @@ impl Page for MainPage {
                 create_return_page: Box::new(|epic_desc_maybe| match epic_desc_maybe {
                     None => Err((self, "User aborted.".to_owned())),
                     Some(epic_desc) => {
-                        match self.repo.insert_or_replace(models::Epic::new(epic_desc)) {
+                        match self.repo.upsert(models::Epic::new(epic_desc)) {
                             Err(e) => panic!("Failed to insert new epic ({:?}).", e),
                             Ok(..) => Ok(Some(self)),
                         }
@@ -173,7 +173,7 @@ impl Page for EpicDetailsPage {
                         self.epic.description = desc;
                         let id = self
                             .repo
-                            .insert_or_replace(self.epic)
+                            .upsert(self.epic)
                             .expect("Failed to insert new epic.");
                         self.epic = match self.repo.lookup(&id) {
                             Err(e) => panic!("Error looking up epic just added. Error: {:?}", e),
@@ -206,7 +206,7 @@ impl Page for EpicDetailsPage {
                                 .expect("Failed to add Story to Epic.");
                             let id = self
                                 .repo
-                                .insert_or_replace(self.epic)
+                                .upsert(self.epic)
                                 .expect("Failed to add updated Epic.");
                             self.epic = match self.repo.lookup(&id) {
                                 Err(e) => panic!("Failed to load saved Epic? Reason: {:?}", e),
@@ -292,7 +292,7 @@ impl StoryDetailsPage {
 
         let id = self
             .repo
-            .insert_or_replace(self.epic)
+            .upsert(self.epic)
             .expect("Error updating Epic in repo.");
         self.epic = match self.repo.lookup(&id) {
             Err(e) => {

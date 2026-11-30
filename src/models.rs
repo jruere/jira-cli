@@ -47,7 +47,7 @@ impl Epic {
     }
 
     #[must_use]
-    pub fn get_id(&self) -> Option<Id> {
+    pub fn id(&self) -> Option<Id> {
         self.id // TODO How to only make visible to repo?
     }
 
