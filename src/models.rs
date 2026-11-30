@@ -22,7 +22,8 @@ impl Display for EpicStatus {
 }
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct Epic { // TODO Implement typed state for draft vs saved.
+pub struct Epic {
+    // TODO Implement typed state for draft vs saved.
     id: Option<Id>, // None when never persisted.
     pub description: String,
     pub stories: Vec<Story>,
@@ -76,14 +77,15 @@ impl Epic {
     }
 
     #[must_use]
-    fn fold_status(epic_status: Option<EpicStatus>, status: StoryStatus) -> EpicStatus {  // TODO proptest.
-        match status {
-            StoryStatus::Open => epic_status.unwrap_or(EpicStatus::Open),
-            StoryStatus::InProgress => EpicStatus::InProgress,
-            StoryStatus::Resolved | StoryStatus::Closed => match epic_status {
-                None | Some(EpicStatus::Done) => EpicStatus::Done,
-                Some(EpicStatus::InProgress | EpicStatus::Open) => EpicStatus::InProgress,
-            },
+    fn fold_status(epic_status: Option<EpicStatus>, status: StoryStatus) -> EpicStatus {
+        match (epic_status, status) {
+            (None | Some(EpicStatus::Open), StoryStatus::Open) => EpicStatus::Open,
+            (_, StoryStatus::InProgress | StoryStatus::Open)
+            | (
+                Some(EpicStatus::Open | EpicStatus::InProgress),
+                StoryStatus::Resolved | StoryStatus::Closed,
+            ) => EpicStatus::InProgress,
+            (_, StoryStatus::Resolved | StoryStatus::Closed) => EpicStatus::Done,
         }
     }
 
@@ -136,4 +138,97 @@ pub struct Story {
     pub description: String,
     pub status: StoryStatus,
     pub assignee: Option<String>,
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    mod epic {
+        use super::*;
+
+        use proptest::prelude::*;
+
+        #[test]
+        fn when_there_are_no_stories_then_it_has_status_open() {
+            let subject = Epic::new("an epic".to_owned());
+
+            let actual = subject.status();
+
+            assert_eq!(EpicStatus::Open, actual);
+        }
+
+        fn any_story_status_strategy() -> impl Strategy<Value = StoryStatus> {
+            prop_oneof![
+                Just(StoryStatus::Open),
+                Just(StoryStatus::InProgress),
+                Just(StoryStatus::Resolved),
+                Just(StoryStatus::Closed),
+            ]
+        }
+
+        proptest! {
+            #[test]
+            fn when_stories_are_open_then_it_has_status_open(story_count in 1..3) {
+                let mut subject = Epic::new("an epic".to_owned());
+                for i in 0..story_count {
+                    subject.add_story(Story { description: i.to_string(), status: StoryStatus::Open, assignee: None })?;
+                }
+
+                let actual = subject.status();
+
+                assert_eq!(EpicStatus::Open, actual);
+            }
+
+            #[test]
+            fn when_one_story_is_open_or_inprogress_then_it_cannot_be_done(
+                pre in prop::collection::vec(any_story_status_strategy(), 0..3),
+                not_done in prop_oneof![
+                    Just(StoryStatus::Open),
+                    Just(StoryStatus::InProgress),
+                ],
+                post in prop::collection::vec(any_story_status_strategy(), 0..3),
+            ) {
+                let mut subject = Epic::new("an epic".to_owned());
+                let statuses = pre.into_iter().chain(std::iter::once(not_done)).chain(post);
+                for (i, status) in statuses.enumerate() {
+                    subject.add_story(Story { description: i.to_string(), status, assignee: None })?;
+                }
+
+                let actual = subject.status();
+
+                prop_assert_ne!(EpicStatus::Done, actual);
+            }
+
+            #[test]
+            fn when_one_story_is_inprogress_then_it_is_inprogress(
+                pre in prop::collection::vec(any_story_status_strategy(), 0..3),
+                post in prop::collection::vec(any_story_status_strategy(), 0..3),
+            ) {
+                let mut subject = Epic::new("an epic".to_owned());
+                let statuses = pre.into_iter().chain(std::iter::once(StoryStatus::InProgress)).chain(post);
+                for (i, status) in statuses.enumerate() {
+                    subject.add_story(Story { description: i.to_string(), status, assignee: None })?;
+                }
+
+                let actual = subject.status();
+
+                prop_assert_eq!(EpicStatus::InProgress, actual);
+            }
+
+            #[test]
+            fn when_all_stories_are_done_then_it_is_done(
+                statuses in prop::collection::vec(prop_oneof![Just(StoryStatus::Resolved), Just(StoryStatus::Closed)], 1..3),
+            ) {
+                let mut subject = Epic::new("an epic".to_owned());
+                for (i, status) in statuses.into_iter().enumerate() {
+                    subject.add_story(Story { description: i.to_string(), status, assignee: None })?;
+                }
+
+                let actual = subject.status();
+
+                prop_assert_eq!(EpicStatus::Done, actual);
+            }
+        }
+    }
 }
