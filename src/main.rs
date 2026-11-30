@@ -14,7 +14,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::io::stdout().flush()?;
 
         input.clear();
-        std::io::stdin().read_line(&mut input)?;
+        if 0 == std::io::stdin().read_line(&mut input)? {
+            // This happens on EOF.
+            println!("No more input.");
+            break Ok(());
+        }
 
         curr_page = match curr_page.handle_input(input.trim()) {
             Err((curr_page, err_msg)) => {
