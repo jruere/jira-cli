@@ -4,7 +4,7 @@ use crate::models;
 use crate::page_helpers::{Row, calculate_column_widths, draw_table};
 use crate::repo;
 
-const VIEWPORT_WIDTH: usize = 70; // TODO Detect.
+const VIEWPORT_WIDTH: u8 = 70; // TODO Detect.
 
 const COLUMN_EPIC_ID: &str = "Id";
 const COLUMN_EPIC_STORY_COUNT: &str = "Story #";
@@ -83,7 +83,7 @@ impl Page for MainPage {
         let epic_rows: Vec<Box<dyn Row<4>>> = epics.map(<Box<dyn Row<4>>>::from).collect();
         let mut buff = draw_table(
             "EPICS",
-            &calculate_column_widths(VIEWPORT_WIDTH, &EPIC_HEADER, &epic_rows),
+            &calculate_column_widths(VIEWPORT_WIDTH, &EPIC_HEADER, &epic_rows)?,
             &EPIC_HEADER,
             epic_rows.iter(),
         );
@@ -137,7 +137,7 @@ impl Page for EpicDetailsPage {
         let epic_rows = [<Box<dyn Row<4>>>::from(&self.epic)];
         let mut buff = draw_table(
             "EPIC",
-            &calculate_column_widths(VIEWPORT_WIDTH, &EPIC_HEADER, &epic_rows),
+            &calculate_column_widths(VIEWPORT_WIDTH, &EPIC_HEADER, &epic_rows)?,
             &EPIC_HEADER,
             epic_rows.iter(),
         );
@@ -152,7 +152,7 @@ impl Page for EpicDetailsPage {
             .collect();
         let stories_table = draw_table(
             "Stories",
-            &calculate_column_widths(VIEWPORT_WIDTH, &STORY_HEADER, &story_rows),
+            &calculate_column_widths(VIEWPORT_WIDTH, &STORY_HEADER, &story_rows)?,
             &STORY_HEADER,
             story_rows.iter(),
         );

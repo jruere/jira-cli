@@ -1,4 +1,6 @@
-use std::num::NonZeroUsize;
+use std::error::Error;
+use std::iter;
+use std::num::NonZero;
 use std::ops::Index;
 
 use unicode_segmentation::UnicodeSegmentation;
@@ -6,26 +8,24 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::models;
 
 const ELLIPSIS: &str = "…";
-const MIN_COL_WIDTH: NonZeroUsize = NonZeroUsize::new(3).unwrap();
+const MIN_COL_WIDTH: NonZero<u8> = NonZero::new(3).unwrap();
 
-fn get_column_string(width: NonZeroUsize, s: &str) -> String {
-    let width: usize = width.into();
+fn get_column_string(width: NonZero<u8>, s: &str) -> String {
+    let width: u8 = width.into();
     let grapheme_cluster_count = s.graphemes(true).count();
     let mut res: String;
 
-    if grapheme_cluster_count > width {
+    if grapheme_cluster_count > width as usize {
         res = s
             .graphemes(true)
-            .take(width - 1)
-            .chain(std::iter::once(ELLIPSIS))
+            .take((width - 1) as usize)
+            .chain(iter::once(ELLIPSIS))
             .collect();
     } else {
         res = s.to_owned();
 
-        if width > grapheme_cluster_count {
-            for _ in 0..(width - grapheme_cluster_count) {
-                res.push(' '); // TODO See about format!("{s:<width$}").
-            }
+        for _ in 0..(width as usize).saturating_sub(grapheme_cluster_count) {
+            res.push(' '); // TODO See about format!("{s:<width$}").
         }
     }
 
@@ -35,55 +35,68 @@ fn get_column_string(width: NonZeroUsize, s: &str) -> String {
 
 // TODO Require at least one column.
 pub fn calculate_column_widths<const N: usize>(
-    soft_max_width: usize,
+    soft_max_width: u8,
     header: &[&str; N],
     rows: &[Box<dyn Row<N>>],
-) -> [NonZeroUsize; N] {
-    let mut widths: Vec<NonZeroUsize> = header
+) -> Result<[NonZero<u8>; N], Box<dyn Error>> {
+    let mut widths: Vec<usize> = header
         .iter()
         .enumerate()
         .map(|(i, name)| {
             rows.iter()
                 .map(|row| row[i].graphemes(true).count())
-                .chain(std::iter::once(name.graphemes(true).count()))
-                .filter_map(NonZeroUsize::new) // Header name will not be empty.
+                .chain(iter::once(name.graphemes(true).count()))
                 .max()
                 .unwrap() // At least, there will be the header.
         })
         .collect();
 
     // Correct widths to fit in soft_max_width.
-    let total_data_width: usize = widths.iter().copied().map(&usize::from).sum();
-    if total_data_width > soft_max_width {
+    let total_data_width: usize = widths.iter().sum();
+    if total_data_width > soft_max_width as usize {
         let (widest_col_idx, &widest_col_width) = widths
             .iter()
             .enumerate()
             .max_by_key(|&(_, width)| width)
             .unwrap() // There must be a column so there's a value.
             ;
-        if usize::from(widest_col_width) < soft_max_width {
+        if widest_col_width < soft_max_width as usize {
             todo!()
         } else {
-            widths[widest_col_idx] = usize::from(widest_col_width)
-                .checked_sub(total_data_width.saturating_sub(soft_max_width))
-                .and_then(NonZeroUsize::new)
-                .unwrap_or(MIN_COL_WIDTH);
+            // To have the table fit, only the widest column is truncated.
+            let truncated_col_width = widest_col_width
+                .checked_sub(total_data_width.saturating_sub(soft_max_width as usize))
+                .unwrap_or(MIN_COL_WIDTH.get() as usize);
+            let truncated_widths: Vec<usize> = widths
+                .iter()
+                .take(widest_col_idx)
+                .chain(iter::once(&truncated_col_width))
+                .chain(widths.iter().skip(widest_col_idx + 1))
+                .copied()
+                .collect();
+            widths = truncated_widths;
         }
     }
 
-    // The size is correct, N, so the unwrap is safe.
-    widths.try_into().unwrap()
+    let widths: Vec<NonZero<u8>> = widths
+        .into_iter()
+        .map(|cw| TryInto::<u8>::try_into(cw).and_then(TryInto::<NonZero<u8>>::try_into))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(widths
+        .try_into()
+        .map_err(|_: Vec<NonZero<u8>>| "Wrong number of columns")?)
 }
 
-fn draw_table_title(width: NonZeroUsize, title: &str) -> String {
-    let width: usize = width.into();
+fn draw_table_title(width: NonZero<u8>, title: &str) -> String {
+    let width = width.get() as usize;
     let title_sep = "-".repeat(width.saturating_sub(title.len()) / 2);
 
     format!("{} {} {}\n", title_sep, title, title_sep)
 }
 // TODO Ensure result has requested width.
 
-fn draw_table_row<const N: usize>(row: &[&str; N], column_widths: &[NonZeroUsize; N]) -> String {
+fn draw_table_row<const N: usize>(row: &[&str; N], column_widths: &[NonZero<u8>; N]) -> String {
     let mut buff = "| ".to_owned();
 
     for (name, col_width) in row.iter().zip(column_widths.iter()) {
@@ -99,7 +112,7 @@ fn draw_table_row<const N: usize>(row: &[&str; N], column_widths: &[NonZeroUsize
 
 fn draw_table_rows<'a, const N: usize>(
     rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
-    column_widths: &[NonZeroUsize; N],
+    column_widths: &[NonZero<u8>; N],
 ) -> String {
     let mut buff = String::new();
 
@@ -113,18 +126,15 @@ fn draw_table_rows<'a, const N: usize>(
 // TODO Check the type system enforces arrays of same size.
 pub fn draw_table<'a, const N: usize>(
     title: &str,
-    column_widths: &[NonZeroUsize; N],
+    column_widths: &[NonZero<u8>; N],
     header: &[&str; N],
     rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
 ) -> String {
-    let total_col_width = column_widths
-        .iter()
-        .copied()
-        .map(usize::from)
-        .sum::<usize>();
-    let width: NonZeroUsize = (total_col_width + 3 * (column_widths.len() - 1) + 4)
+    let total_col_width: usize = column_widths.iter().map(|cw| cw.get() as usize).sum();
+    let width: u8 = (total_col_width + 3 * (column_widths.len() - 1) + 4)
         .try_into()
-        .expect("0 table width");
+        .expect("Table width too large");
+    let width: NonZero<u8> = width.try_into().expect("0 table width");
 
     let mut buff = draw_table_title(width, title);
     buff += &draw_table_row(header, column_widths);
@@ -269,10 +279,10 @@ mod tests {
         }
 
         #[test]
-        fn when_text_is_shorter_than_column_then_it_pads(len in 5usize..20) {
+        fn when_text_is_shorter_than_column_then_it_pads(len in 5..20u8) {
             let actual = get_column_string(len.try_into()?, "你好吗？");
 
-            prop_assert_eq!(len, actual.graphemes(true).count());
+            prop_assert_eq!(len as usize, actual.graphemes(true).count());
             prop_assert_eq!("你好吗？", actual.trim_end());
         }
 
