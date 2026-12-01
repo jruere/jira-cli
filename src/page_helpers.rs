@@ -12,24 +12,16 @@ const MIN_COL_WIDTH: NonZero<u8> = NonZero::new(3).unwrap();
 
 fn get_column_string(width: NonZero<u8>, s: &str) -> String {
     let width: u8 = width.into();
-    let grapheme_cluster_count = s.graphemes(true).count();
-    let mut res: String;
+    let width: usize = width.into();
 
-    if grapheme_cluster_count > width as usize {
-        res = s
-            .graphemes(true)
-            .take((width - 1) as usize)
+    if s.graphemes(true).count() > width {
+        s.graphemes(true)
+            .take(width - 1)
             .chain(iter::once(ELLIPSIS))
-            .collect();
+            .collect()
     } else {
-        res = s.to_owned();
-
-        for _ in 0..(width as usize).saturating_sub(grapheme_cluster_count) {
-            res.push(' '); // TODO See about format!("{s:<width$}").
-        }
+        format!("{:<width$}", s)
     }
-
-    res
 }
 // TODO Ensure result has, at least, requested width.
 
