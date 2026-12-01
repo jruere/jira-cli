@@ -79,13 +79,12 @@ struct MainPage {
 
 impl Page for MainPage {
     fn draw(&self) -> Result<String, Box<dyn Error>> {
-        let epics = self.repo.iter();
-        let epic_rows: Vec<Box<dyn Row<4>>> = epics.map(<Box<dyn Row<4>>>::from).collect();
+        let epic_rows: Vec<Row<4>> = self.repo.iter().map(Row::from).collect();
         let mut buff = draw_table(
             "EPICS",
             &calculate_column_widths(VIEWPORT_WIDTH, &EPIC_HEADER, &epic_rows)?,
-            &EPIC_HEADER,
-            epic_rows.iter(),
+            &EPIC_HEADER.into(),
+            &epic_rows,
         );
         buff.push_str("\n\t[q] quit | [c] create epic | [:id:] navigate to epic\n");
 
@@ -134,27 +133,27 @@ struct EpicDetailsPage {
 
 impl Page for EpicDetailsPage {
     fn draw(&self) -> Result<String, Box<dyn Error>> {
-        let epic_rows = [<Box<dyn Row<4>>>::from(&self.epic)];
+        let epic_rows = [(&self.epic).into()];
         let mut buff = draw_table(
             "EPIC",
             &calculate_column_widths(VIEWPORT_WIDTH, &EPIC_HEADER, &epic_rows)?,
-            &EPIC_HEADER,
-            epic_rows.iter(),
+            &EPIC_HEADER.into(),
+            &epic_rows,
         );
 
         buff += "\n\n";
 
-        let story_rows: Vec<Box<dyn Row<3>>> = self
+        let story_rows: Vec<Row<3>> = self
             .epic
             .stories
             .iter()
-            .map(<Box<dyn Row<3>>>::from)
+            .map(Row::from)
             .collect();
         let stories_table = draw_table(
             "Stories",
             &calculate_column_widths(VIEWPORT_WIDTH, &STORY_HEADER, &story_rows)?,
-            &STORY_HEADER,
-            story_rows.iter(),
+            &STORY_HEADER.into(),
+            &story_rows,
         );
         buff += &stories_table;
 

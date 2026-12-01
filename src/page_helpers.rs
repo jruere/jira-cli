@@ -29,7 +29,7 @@ fn get_column_string(width: NonZero<u8>, s: &str) -> String {
 pub fn calculate_column_widths<const N: usize>(
     soft_max_width: u8,
     header: &[&str; N],
-    rows: &[Box<dyn Row<N>>],
+    rows: &[Row<N>],
 ) -> Result<[NonZero<u8>; N], Box<dyn Error>> {
     let mut widths: Vec<usize> = header
         .iter()
@@ -89,7 +89,7 @@ fn draw_table_title(width: NonZero<u8>, title: &str) -> String {
 }
 // TODO Ensure result has requested width.
 
-fn draw_table_row<const N: usize>(row: &[&str; N], column_widths: &[NonZero<u8>; N]) -> String {
+fn draw_table_row<const N: usize>(row: &Row<N>, column_widths: &[NonZero<u8>; N]) -> String {
     let mut buff = "| ".to_owned();
 
     for (name, col_width) in row.iter().zip(column_widths.iter()) {
@@ -104,24 +104,24 @@ fn draw_table_row<const N: usize>(row: &[&str; N], column_widths: &[NonZero<u8>;
 }
 
 fn draw_table_rows<'a, const N: usize>(
-    rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
+    rows: impl IntoIterator<Item = &'a Row<N>>,
     column_widths: &[NonZero<u8>; N],
 ) -> String {
     let mut buff = String::new();
 
     for row in rows {
-        buff += &draw_table_row(&row.as_array(), column_widths);
+        buff += &draw_table_row(row, column_widths);
     }
 
     buff
 }
 
 // TODO Check the type system enforces arrays of same size.
-pub fn draw_table<'a, const N: usize>(
+pub fn draw_table<const N: usize>(
     title: &str,
     column_widths: &[NonZero<u8>; N],
-    header: &[&str; N],
-    rows: impl Iterator<Item = &'a Box<dyn Row<N>>>,
+    header: &Row<N>,
+    rows: &[Row<N>],
 ) -> String {
     let total_col_width: usize = column_widths.iter().map(|cw| cw.get() as usize).sum();
     let width: u8 = (total_col_width + 3 * (column_widths.len() - 1) + 4)
@@ -140,106 +140,67 @@ pub fn draw_table<'a, const N: usize>(
 
 // TODO Require at least one column. Maybe use kani?
 // TODO Add constraint that N > 0.
-// TODO Require Iterator, and drop `as_array`.
-// TODO Use generic Row<N>?
-pub trait Row<const N: usize>: Index<usize, Output = str> {
-    fn as_array(&self) -> [&str; N];
+pub struct Row<const N: usize> {
+    cells: [String; N],
 }
 
-impl From<&models::Epic> for Box<dyn Row<4>> {
-    fn from(epic: &models::Epic) -> Self {
-        Box::new(EpicRow::from(epic))
+impl<const N: usize> Row<N> {
+    pub fn iter(&self) -> impl Iterator<Item = &String> {
+        self.cells.iter()
     }
 }
 
-impl From<&models::Story> for Box<dyn Row<3>> {
-    fn from(story: &models::Story) -> Self {
-        Box::new(StoryRow::from(story))
-    }
-}
-
-struct EpicRow {
-    id: String,
-    desc: String,
-    story_count: String,
-    status: String,
-}
-
-impl Row<4> for EpicRow {
-    fn as_array(&self) -> [&str; 4] {
-        [
-            self.id.as_str(),
-            self.desc.as_str(),
-            self.story_count.as_str(),
-            self.status.as_str(),
-        ]
-    }
-}
-
-impl From<&models::Epic> for EpicRow {
-    fn from(epic: &models::Epic) -> Self {
-        EpicRow {
-            id: epic.id().map_or(
-                "?".to_owned(), // New/unsaved Epics.
-                |id| id.to_string(),
-            ),
-            desc: epic.description.clone(),
-            story_count: epic.stories.len().to_string(),
-            status: epic.status().to_string(),
+impl<const N: usize> From<[&str; N]> for Row<N> {
+    fn from(arr: [&str; N]) -> Self {
+        Row {
+            cells: arr.map(String::from),
         }
     }
 }
 
-impl Index<usize> for EpicRow {
+impl From<&models::Epic> for Row<4> {
+    fn from(epic: &models::Epic) -> Self {
+        Row {
+            cells: [
+                epic.id().map_or_else(
+                    || "?".to_owned(), // New/unsaved Epics.
+                    |id| id.to_string(),
+                ),
+                epic.description.clone(),
+                epic.stories.len().to_string(),
+                epic.status().to_string(),
+            ],
+        }
+    }
+}
+
+impl From<&models::Story> for Row<3> {
+    fn from(story: &models::Story) -> Self {
+        Row {
+            cells: [
+                story.description.clone(),
+                story.status.to_string(),
+                story.assignee.clone().unwrap_or_else(|| "ø".to_owned()),
+            ],
+        }
+    }
+}
+
+impl<const N: usize> Index<usize> for Row<N> {
     type Output = str;
 
     fn index(&self, index: usize) -> &Self::Output {
-        match index {
-            0 => &self.id,
-            1 => &self.desc,
-            2 => &self.story_count,
-            3 => &self.status,
-            _ => panic!("Out of bounds"),
-        }
+        &self.cells[index]
     }
 }
 
-struct StoryRow {
-    desc: String,
-    status: String,
-    assignee: String,
-}
+impl<const N: usize> IntoIterator for Row<N> {
+    type Item = String;
 
-impl Row<3> for StoryRow {
-    fn as_array(&self) -> [&str; 3] {
-        [
-            self.desc.as_str(),
-            self.status.as_str(),
-            self.assignee.as_str(),
-        ]
-    }
-}
+    type IntoIter = std::array::IntoIter<String, N>;
 
-impl From<&models::Story> for StoryRow {
-    fn from(story: &models::Story) -> Self {
-        StoryRow {
-            desc: story.description.clone(),
-            status: story.status.to_string(),
-            assignee: story.assignee.clone().unwrap_or('ø'.to_string()),
-        }
-    }
-}
-
-impl Index<usize> for StoryRow {
-    type Output = str;
-
-    fn index(&self, index: usize) -> &Self::Output {
-        match index {
-            0 => &self.desc,
-            1 => &self.status,
-            2 => &self.assignee,
-            _ => panic!("Out of bounds"),
-        }
+    fn into_iter(self) -> Self::IntoIter {
+        self.cells.into_iter()
     }
 }
 
