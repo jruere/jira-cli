@@ -90,9 +90,10 @@ pub fn calculate_column_widths<const N: usize>(
 
 fn draw_table_title(width: NonZero<u8>, title: &str) -> String {
     let width = width.get() as usize;
-    let title_sep = "-".repeat(width.saturating_sub(title.len()) / 2);
+    let title_sep = "-".repeat(width.saturating_sub(title.graphemes(true).count() + 2) / 2);
+    let space = if title_sep.is_empty() { "" } else { " " };
 
-    format!("{} {} {}\n", title_sep, title, title_sep)
+    format!("{}{}{}{}{}\n", title_sep, space, title, space, title_sep)
 }
 // TODO Ensure result has requested width.
 
