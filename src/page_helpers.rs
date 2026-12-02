@@ -9,6 +9,7 @@ use crate::models;
 
 const ELLIPSIS: &str = "…";
 const MIN_COL_WIDTH: NonZero<u8> = NonZero::new(3).unwrap();
+const COL_SEP: &str = " | ";
 
 fn get_column_string(width: NonZero<u8>, s: &str) -> String {
     let width: u8 = width.into();
@@ -98,11 +99,11 @@ fn draw_table_row<const N: usize>(row: &Row<N>, column_widths: &[NonZero<u8>; N]
 
     for (name, col_width) in row.iter().zip(column_widths.iter()) {
         buff += &get_column_string(*col_width, name);
-        buff += " | ";
+        buff += COL_SEP;
     }
 
-    buff.truncate(buff.len() - ' '.len_utf8()); // Last space.
-    buff.push('\n');
+    buff.truncate(buff.len() - COL_SEP.len());
+    buff.push_str(" |\n");
 
     buff
 }
