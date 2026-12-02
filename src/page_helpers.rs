@@ -220,32 +220,36 @@ mod tests {
         })
     }
 
-    proptest! {
-        #[test]
-        fn when_text_is_as_wide_as_column_then_it_does_not_pad(s in col_text(4, 4)) {
-            let actual = get_column_string(4.try_into()?, &s);
+    mod get_column_string {
+        use super::*;
 
-            prop_assert_eq!(4, actual.graphemes(true).count());
-            prop_assert_eq!(s, actual);
-        }
+        proptest! {
+            #[test]
+            fn when_text_is_as_wide_as_column_then_it_does_not_pad(s in col_text(4, 4)) {
+                let actual = get_column_string(4.try_into()?, &s);
 
-        #[test]
-        fn when_text_is_shorter_than_column_then_it_pads(len in 5..20u8) {
-            let actual = get_column_string(len.try_into()?, "你好吗？");
+                prop_assert_eq!(4, actual.graphemes(true).count());
+                prop_assert_eq!(s, actual);
+            }
 
-            prop_assert_eq!(len as usize, actual.graphemes(true).count());
-            prop_assert_eq!("你好吗？", actual.trim_end());
-        }
+            #[test]
+            fn when_text_is_shorter_than_column_then_it_pads(len in 5..20u8) {
+                let actual = get_column_string(len.try_into()?, "你好吗？");
 
-        #[test]
-        fn when_text_is_longer_than_column_then_it_truncates(s in col_text(5, 10)) {
-            let actual = get_column_string(4.try_into()?, &s);
+                prop_assert_eq!(len as usize, actual.graphemes(true).count());
+                prop_assert_eq!("你好吗？", actual.trim_end());
+            }
 
-            prop_assert_eq!(4, actual.graphemes(true).count());
-            prop_assert_eq!(
-                s.graphemes(true).take(3).chain(ELLIPSIS.graphemes(true)).collect::<String>(),
-                actual,
-            );
+            #[test]
+            fn when_text_is_longer_than_column_then_it_truncates(s in col_text(5, 10)) {
+                let actual = get_column_string(4.try_into()?, &s);
+
+                prop_assert_eq!(4, actual.graphemes(true).count());
+                prop_assert_eq!(
+                    s.graphemes(true).take(3).chain(ELLIPSIS.graphemes(true)).collect::<String>(),
+                    actual,
+                );
+            }
         }
     }
 }
