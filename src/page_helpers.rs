@@ -24,9 +24,7 @@ fn get_column_string(width: NonZero<u8>, s: &str) -> String {
         format!("{:<width$}", s)
     }
 }
-// TODO Ensure result has, at least, requested width.
 
-// TODO Require at least one column.
 pub fn calculate_column_widths<const N: usize>(
     soft_max_width: u8,
     header: &[&str; N],
@@ -137,10 +135,11 @@ pub fn draw_table<const N: usize>(
     buff
 }
 
-// Row types.
-
-// TODO Require at least one column.
-// TODO Add constraint that N > 0.
+/**
+ * Represents a rendered row.
+ *
+ * Must have one or more values.
+ */
 pub struct Row<const N: usize> {
     cells: [String; N],
 }
@@ -153,6 +152,8 @@ impl<const N: usize> Row<N> {
 
 impl<const N: usize> From<[&str; N]> for Row<N> {
     fn from(arr: [&str; N]) -> Self {
+        assert_ne!(0, N);
+
         Row {
             cells: arr.map(String::from),
         }
