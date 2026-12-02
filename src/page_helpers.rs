@@ -138,7 +138,7 @@ pub fn draw_table<const N: usize>(
 
 // Row types.
 
-// TODO Require at least one column. Maybe use kani?
+// TODO Require at least one column.
 // TODO Add constraint that N > 0.
 pub struct Row<const N: usize> {
     cells: [String; N],
