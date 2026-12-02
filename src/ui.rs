@@ -98,7 +98,7 @@ impl Page for MainPage {
                 create_return_page: Box::new(|epic_desc_maybe| match epic_desc_maybe {
                     None => Err((self, "User aborted.".to_owned())),
                     Some(epic_desc) => {
-                        match self.repo.upsert(models::Epic::new(epic_desc)) {
+                        match self.repo.insert(models::Epic::new(epic_desc)) {
                             Err(e) => panic!("Failed to insert new epic ({:?}).", e),
                             Ok(..) => Ok(Some(self)),
                         }
@@ -128,7 +128,7 @@ impl Page for MainPage {
 
 struct EpicDetailsPage {
     repo: repo::EpicRepository,
-    epic: models::Epic,
+    epic: models::Epic<models::WithId>,
 }
 
 impl Page for EpicDetailsPage {
@@ -172,7 +172,7 @@ impl Page for EpicDetailsPage {
                         self.epic.description = desc;
                         let id = self
                             .repo
-                            .upsert(self.epic)
+                            .update(self.epic)
                             .expect("Failed to insert new epic.");
                         self.epic = match self.repo.lookup(&id) {
                             Err(e) => panic!("Error looking up epic just added. Error: {:?}", e),
@@ -205,7 +205,7 @@ impl Page for EpicDetailsPage {
                                 .expect("Failed to add Story to Epic.");
                             let id = self
                                 .repo
-                                .upsert(self.epic)
+                                .update(self.epic)
                                 .expect("Failed to add updated Epic.");
                             self.epic = match self.repo.lookup(&id) {
                                 Err(e) => panic!("Failed to load saved Epic? Reason: {:?}", e),
@@ -259,7 +259,7 @@ impl Page for PromptPage {
 
 struct StoryDetailsPage {
     repo: repo::EpicRepository,
-    epic: models::Epic,
+    epic: models::Epic<models::WithId>,
     story_index: usize,
 }
 
@@ -291,7 +291,7 @@ impl StoryDetailsPage {
 
         let id = self
             .repo
-            .upsert(self.epic)
+            .update(self.epic)
             .expect("Error updating Epic in repo.");
         self.epic = match self.repo.lookup(&id) {
             Err(e) => {

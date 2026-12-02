@@ -158,14 +158,11 @@ impl<const N: usize> From<[&str; N]> for Row<N> {
     }
 }
 
-impl From<&models::Epic> for Row<4> {
-    fn from(epic: &models::Epic) -> Self {
+impl From<&models::Epic<models::WithId>> for Row<4> {
+    fn from(epic: &models::Epic<models::WithId>) -> Self {
         Row {
             cells: [
-                epic.id().map_or_else(
-                    || "?".to_owned(), // New/unsaved Epics.
-                    |id| id.to_string(),
-                ),
+                epic.id().to_string(),
                 epic.description.clone(),
                 epic.stories.len().to_string(),
                 epic.status().to_string(),

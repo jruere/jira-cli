@@ -14,18 +14,13 @@ struct EpicEntry {
     stories: Vec<StoryEntry>,
 }
 
-impl TryFrom<&models::Epic> for EpicEntry {
-    type Error = EpicRepositoryError;
-
-    fn try_from(epic: &models::Epic) -> Result<Self, Self::Error> {
-        Ok(Self {
-            id: epic.id().ok_or(EpicRepositoryError::Serialization(format!(
-                "Missing ID: {:?}",
-                epic
-            )))?,
+impl From<&models::Epic<models::WithId>> for EpicEntry {
+    fn from(epic: &models::Epic<models::WithId>) -> Self {
+        Self {
+            id: epic.id(),
             description: epic.description.clone(),
-            stories: epic.stories.iter().map(StoryEntry::from).collect(), // TODO Implicit from?
-        })
+            stories: epic.stories.iter().map(StoryEntry::from).collect(),
+        }
     }
 }
 
@@ -73,7 +68,7 @@ pub enum EpicRepositoryError {
 #[derive(Debug)]
 pub struct EpicRepository {
     backing_filename: PathBuf,
-    id_to_epic: HashMap<models::Id, models::Epic>,
+    id_to_epic: HashMap<models::Id, models::Epic<models::WithId>>,
     last_id: models::Id,
 }
 
@@ -116,7 +111,13 @@ impl EpicRepository {
 
     fn from_json(
         data: &str,
-    ) -> Result<(models::Id, HashMap<models::Id, models::Epic>), EpicRepositoryError> {
+    ) -> Result<
+        (
+            models::Id,
+            HashMap<models::Id, models::Epic<models::WithId>>,
+        ),
+        EpicRepositoryError,
+    > {
         let data = data.trim();
         let mut last_id = 0;
         let mut id_to_epic = HashMap::new();
@@ -131,7 +132,7 @@ impl EpicRepository {
                 last_id = entry.id;
             }
 
-            let mut epic = models::Epic::new(entry.description).with_id(entry.id)?;
+            let mut epic = models::Epic::new(entry.description).with_id(entry.id);
             for story_entry in entry.stories {
                 epic.add_story(story_entry.into())?;
             }
@@ -142,9 +143,8 @@ impl EpicRepository {
     }
 
     fn to_json(&self) -> Result<String, EpicRepositoryError> {
-        let epics = self.id_to_epic.values();
-        let entry_results = epics.map(EpicEntry::try_from);
-        let entries = entry_results.collect::<Result<Vec<EpicEntry>, EpicRepositoryError>>()?; // TODO How preserve iter?
+        let entry_results = self.id_to_epic.values().map(EpicEntry::from);
+        let entries = entry_results.collect::<Vec<_>>();
 
         serde_json::to_string(&entries).map_err(|e| {
             EpicRepositoryError::Unexpected(
@@ -178,12 +178,30 @@ impl EpicRepository {
     pub fn lookup(
         &self,
         epic_id: &models::Id,
-    ) -> Result<Option<models::Epic>, EpicRepositoryError> {
+    ) -> Result<Option<models::Epic<models::WithId>>, EpicRepositoryError> {
         Ok(self.id_to_epic.get(epic_id).cloned())
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = &models::Epic> {
+    pub fn iter(&self) -> impl Iterator<Item = &models::Epic<models::WithId>> {
         <&Self as IntoIterator>::into_iter(self)
+    }
+
+    /**
+     * Addds an Epic.
+     *
+     * # Errors
+     *
+     * The Epic could not be added, for some reason.
+     */
+    pub fn insert(
+        &mut self,
+        epic: models::Epic<models::WithoutId>,
+    ) -> Result<models::Id, EpicRepositoryError> {
+        let (id, epic) = self.with_id(epic);
+
+        self.id_to_epic.insert(id, epic);
+
+        Ok(id)
     }
 
     /**
@@ -194,8 +212,11 @@ impl EpicRepository {
      *
      * The Epic could not be added, for some reason.
      */
-    pub fn upsert(&mut self, epic: models::Epic) -> Result<models::Id, EpicRepositoryError> {
-        let (id, epic) = self.get_or_set_id(epic);
+    pub fn update(
+        &mut self,
+        epic: models::Epic<models::WithId>,
+    ) -> Result<models::Id, EpicRepositoryError> {
+        let id = epic.id();
 
         self.id_to_epic.insert(id, epic);
 
@@ -208,14 +229,13 @@ impl EpicRepository {
         self.last_id
     }
 
-    fn get_or_set_id(&mut self, epic: models::Epic) -> (models::Id, models::Epic) {
-        match epic.id() {
-            None => {
-                let id = self.inc_and_return_id();
-                (id, epic.with_id(id).unwrap()) // The epic does not have an ID.
-            }
-            Some(id) => (id, epic),
-        }
+    #[must_use]
+    fn with_id(
+        &mut self,
+        epic: models::Epic<models::WithoutId>,
+    ) -> (models::Id, models::Epic<models::WithId>) {
+        let id = self.inc_and_return_id();
+        (id, epic.with_id(id))
     }
 
     /**
@@ -223,19 +243,17 @@ impl EpicRepository {
      *
      * :returns: whether the Id was in the repository.
      */
-    pub fn drop(&mut self, epic: models::Epic) {
-        if let Some(id) = epic.id() {
-            self.id_to_epic.remove(&id);
-        }
+    pub fn drop(&mut self, epic: models::Epic<models::WithId>) {
+        self.id_to_epic.remove(&epic.id());
 
         drop(epic); // For clippy.
     }
 }
 
 impl<'a> IntoIterator for &'a EpicRepository {
-    type Item = &'a models::Epic;
+    type Item = &'a models::Epic<models::WithId>;
 
-    type IntoIter = hash_map::Values<'a, models::Id, models::Epic>;
+    type IntoIter = hash_map::Values<'a, models::Id, models::Epic<models::WithId>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.id_to_epic.values()
@@ -303,7 +321,7 @@ mod tests {
         };
         let mut epic = models::Epic::new("epic 1".to_owned());
         epic.add_story(story).expect("Failed to add story");
-        let id = db.upsert(epic).expect("Failed to insert epic");
+        let id = db.insert(epic).expect("Failed to insert epic");
         let epic = db
             .lookup(&id)
             .expect("Error on lookup epic which was just stored")
@@ -331,13 +349,13 @@ mod tests {
         };
         let mut epic_1 = models::Epic::new("epic 1".to_owned());
         epic_1.add_story(story).expect("Failed to add story");
-        let id_1 = db.upsert(epic_1).expect("Failed to insert epic 1");
+        let id_1 = db.insert(epic_1).expect("Failed to insert epic 1");
         let epic_1 = db
             .lookup(&id_1)
             .expect("Error on lookup epic 1 which was just stored")
             .expect("Epic 1, just added, not found");
         let epic_2 = models::Epic::new("epic 2".to_owned());
-        let id_2 = db.upsert(epic_2).expect("Failed to insert epic 2");
+        let id_2 = db.insert(epic_2).expect("Failed to insert epic 2");
         let epic_2 = db
             .lookup(&id_2)
             .expect("Error on lookup epic 2 which was just stored")
@@ -370,7 +388,7 @@ mod tests {
         };
         let mut epic_1 = models::Epic::new("epic 1".to_owned());
         epic_1.add_story(story).expect("Failed to add story");
-        let id_1 = db.upsert(epic_1).expect("Failed to insert epic 1");
+        let id_1 = db.insert(epic_1).expect("Failed to insert epic 1");
         let epic_1 = db
             .lookup(&id_1)
             .expect("Error on lookup epic 1 which was just stored")
@@ -378,7 +396,7 @@ mod tests {
         db.save().expect("Failed to save with one epic");
         let mut db = EpicRepository::new(&filename).expect("Failed to load for the second time");
         let epic_2 = models::Epic::new("epic 2".to_owned());
-        let id_2 = db.upsert(epic_2).expect("Failed to insert epic 2");
+        let id_2 = db.insert(epic_2).expect("Failed to insert epic 2");
         let epic_2 = db
             .lookup(&id_2)
             .expect("Error on lookup epic 2 which was just stored")

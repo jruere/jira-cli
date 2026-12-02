@@ -1,4 +1,7 @@
-use std::fmt::{Debug, Display};
+use std::{
+    fmt::{Debug, Display},
+    marker::PhantomData,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -22,52 +25,27 @@ impl Display for EpicStatus {
 }
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct Epic {
+pub struct WithoutId {}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct WithId {}
+
+#[derive(Debug, PartialEq, Clone)]
+pub struct Epic<State> {
     // TODO Implement typed state for draft vs saved.
     id: Option<Id>, // None when never persisted.
     pub description: String,
     pub stories: Vec<Story>,
+    _state: PhantomData<State>,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum EpicError {
     #[error("a Story with the same description is already in this Epic: {:?}", .0.description)]
     DuplicateStory(Story),
-    #[error("Epic already has Id so it cannot be set: {:?}", .0)]
-    EpicAlreadyWithId(Epic, Id),
 }
 
-impl Epic {
-    #[must_use]
-    pub fn new(description: String) -> Self {
-        Self {
-            id: None,
-            description,
-            stories: Vec::new(),
-        }
-    }
-
-    #[must_use]
-    pub fn id(&self) -> Option<Id> {
-        self.id // TODO How to only make visible to repo?
-    }
-
-    /**
-     * Returns the Epic with the given Id.
-     *
-     * # Errors
-     *
-     * When an Id is already set, it cannot be changed.
-     */
-    pub fn with_id(mut self, id: Id) -> Result<Epic, EpicError> {
-        if self.id.is_some() {
-            return Err(EpicError::EpicAlreadyWithId(self, id));
-        }
-
-        self.id = Some(id);
-        Ok(self)
-    }
-
+impl<State> Epic<State> {
     #[must_use]
     pub fn status(&self) -> EpicStatus {
         let statuses = self.stories.iter().map(|story| story.status);
@@ -111,6 +89,51 @@ impl Epic {
         self.stories.push(new_story);
 
         Ok(())
+    }
+}
+
+impl Epic<WithId> {
+    /**
+     * Gets the Id.
+     *
+     * # Panics
+     *
+     * It doesn't, as this type always has an Id.
+     */
+    #[must_use]
+    pub fn id(&self) -> Id {
+        self.id.expect("Id was None") // TODO How to only make visible to repo?
+    }
+}
+
+impl Epic<WithoutId> {
+    #[must_use]
+    pub fn new(description: String) -> Self {
+        Self {
+            id: None,
+            description,
+            stories: Vec::new(),
+            _state: PhantomData,
+        }
+    }
+
+    /**
+     * Returns the Epic with the given Id.
+     *
+     * # Panics
+     *
+     * It doesn't, as this type never has an Id.
+     */
+    #[must_use]
+    pub fn with_id(self, id: Id) -> Epic<WithId> {
+        assert!(self.id.is_none());
+
+        Epic {
+            id: Some(id),
+            description: self.description,
+            stories: self.stories,
+            _state: PhantomData,
+        }
     }
 }
 
