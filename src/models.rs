@@ -1,11 +1,10 @@
-use std::{
-    fmt::{Debug, Display},
-    marker::PhantomData,
-};
+use std::fmt::{Debug, Display};
+use std::marker::PhantomData;
+use std::num::NonZero;
 
 use serde::{Deserialize, Serialize};
 
-pub type Id = u64;
+pub type Id = NonZero<u64>;
 
 #[derive(Debug, PartialEq)]
 pub enum EpicStatus {

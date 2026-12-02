@@ -53,6 +53,8 @@ impl From<StoryEntry> for models::Story {
 
 #[derive(Debug, thiserror::Error)]
 pub enum EpicRepositoryError {
+    #[error("Out of Ids")]
+    OutOfIds,
     #[error(transparent)]
     Data(#[from] models::EpicError),
     #[error("error related to backing file")]
@@ -98,7 +100,7 @@ impl EpicRepository {
                     return Err(EpicRepositoryError::from(e));
                 }
 
-                (0, HashMap::new())
+                (models::Id::MIN, HashMap::new())
             }
         };
 
@@ -119,7 +121,7 @@ impl EpicRepository {
         EpicRepositoryError,
     > {
         let data = data.trim();
-        let mut last_id = 0;
+        let mut last_id = models::Id::MIN;
         let mut id_to_epic = HashMap::new();
 
         let epic_entries: Vec<EpicEntry> = if data.is_empty() {
@@ -197,7 +199,7 @@ impl EpicRepository {
         &mut self,
         epic: models::Epic<models::WithoutId>,
     ) -> Result<models::Id, EpicRepositoryError> {
-        let (id, epic) = self.with_id(epic);
+        let (id, epic) = self.with_id(epic)?;
 
         self.id_to_epic.insert(id, epic);
 
@@ -223,19 +225,22 @@ impl EpicRepository {
         Ok(id)
     }
 
-    fn inc_and_return_id(&mut self) -> models::Id {
-        self.last_id += 1;
+    fn next_id(&mut self) -> Result<models::Id, EpicRepositoryError> {
+        self.last_id = self
+            .last_id
+            .checked_add(1)
+            .ok_or(EpicRepositoryError::OutOfIds)?;
 
-        self.last_id
+        Ok(self.last_id)
     }
 
-    #[must_use]
     fn with_id(
         &mut self,
         epic: models::Epic<models::WithoutId>,
-    ) -> (models::Id, models::Epic<models::WithId>) {
-        let id = self.inc_and_return_id();
-        (id, epic.with_id(id))
+    ) -> Result<(models::Id, models::Epic<models::WithId>), EpicRepositoryError> {
+        let id = self.next_id()?;
+
+        Ok((id, epic.with_id(id)))
     }
 
     /**
