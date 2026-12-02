@@ -82,12 +82,16 @@ pub fn calculate_column_widths<const N: usize>(
 
 fn draw_table_title(width: NonZero<u8>, title: &str) -> String {
     let width = width.get() as usize;
-    let title_sep = "-".repeat(width.saturating_sub(title.graphemes(true).count() + 2) / 2);
-    let space = if title_sep.is_empty() { "" } else { " " };
+    let title_width = title.graphemes(true).count();
+    let title_sep = "-".repeat(width.saturating_sub(title_width + 2) / 2);
+    let space = if title_width >= width.saturating_sub(2) {
+        ""
+    } else {
+        " "
+    };
 
     format!("{}{}{}{}{}\n", title_sep, space, title, space, title_sep)
 }
-// TODO Ensure result has requested width.
 
 fn draw_table_row<const N: usize>(row: &Row<N>, column_widths: &[NonZero<u8>; N]) -> String {
     let mut buff = "| ".to_owned();
@@ -215,9 +219,37 @@ mod tests {
         assert!(3 <= min);
         assert!(max <= 10);
 
-        "\\PC{3, 15}".prop_filter("Take only the right num of graphemes.", move |s| {
+        "\\S\\PC{1, 13}\\S".prop_filter("Take only the right num of graphemes.", move |s| {
             s.graphemes(true).count() >= min && s.graphemes(true).count() <= max
         })
+    }
+
+    mod draw_table_title {
+        use super::*;
+
+        proptest! {
+            #[test]
+            fn check_includes_full_title(width in 1..10u8) {
+                let actual = draw_table_title(width.try_into()?, "title");
+
+                prop_assert!(actual.contains("title"));
+            }
+
+            #[test]
+            fn check_has_correct_width(width in 1..10u8, title in col_text(3, 10)) {
+                let actual = draw_table_title(width.try_into()?, &title);
+
+                let actual_width = actual.graphemes(true).count();
+                let expected_width = title.graphemes(true).count().max(width as usize).checked_add(1).unwrap();
+                prop_assert!(
+                    expected_width.checked_sub(actual_width).unwrap() <= 2,
+                    "expected: {}, actual: {}, drawn title: {:?}",
+                    expected_width,
+                    actual_width,
+                    actual,
+                );
+            }
+        }
     }
 
     mod get_column_string {
