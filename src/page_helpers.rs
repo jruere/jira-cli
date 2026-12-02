@@ -107,17 +107,13 @@ fn draw_table_row<const N: usize>(row: &Row<N>, column_widths: &[NonZero<u8>; N]
     buff
 }
 
-fn draw_table_rows<'a, const N: usize>(
-    rows: impl IntoIterator<Item = &'a Row<N>>,
+fn draw_table_rows<const N: usize>(
+    rows: &[Row<N>],
     column_widths: &[NonZero<u8>; N],
 ) -> String {
-    let mut buff = String::new();
-
-    for row in rows {
-        buff += &draw_table_row(row, column_widths);
-    }
-
-    buff
+    rows.iter()
+        .map(move |row| draw_table_row(row, column_widths))
+        .collect()
 }
 
 // TODO Check the type system enforces arrays of same size.
@@ -278,7 +274,7 @@ mod tests {
 
                 prop_assert_eq!(4, actual.graphemes(true).count());
                 prop_assert_eq!(
-                    s.graphemes(true).take(3).chain(ELLIPSIS.graphemes(true)).collect::<String>(),
+                    s.graphemes(true).take(3).chain(iter::once(ELLIPSIS)).collect::<String>(),
                     actual,
                 );
             }
