@@ -324,7 +324,7 @@ mod tests {
             status: models::StoryStatus::Open,
             assignee: Some("an assignee".to_owned()),
         };
-        let mut epic = models::Epic::new("epic 1".to_owned());
+        let mut epic = models::Epic::new("epic 1");
         epic.add_story(story).expect("Failed to add story");
         let id = db.insert(epic).expect("Failed to insert epic");
         let epic = db
@@ -352,14 +352,14 @@ mod tests {
             status: models::StoryStatus::Open,
             assignee: Some("an assignee".to_owned()),
         };
-        let mut epic_1 = models::Epic::new("epic 1".to_owned());
+        let mut epic_1 = models::Epic::new("epic 1");
         epic_1.add_story(story).expect("Failed to add story");
         let id_1 = db.insert(epic_1).expect("Failed to insert epic 1");
         let epic_1 = db
             .lookup(&id_1)
             .expect("Error on lookup epic 1 which was just stored")
             .expect("Epic 1, just added, not found");
-        let epic_2 = models::Epic::new("epic 2".to_owned());
+        let epic_2 = models::Epic::new("epic 2");
         let id_2 = db.insert(epic_2).expect("Failed to insert epic 2");
         let epic_2 = db
             .lookup(&id_2)
@@ -391,7 +391,7 @@ mod tests {
             status: models::StoryStatus::Open,
             assignee: Some("an assignee".to_owned()),
         };
-        let mut epic_1 = models::Epic::new("epic 1".to_owned());
+        let mut epic_1 = models::Epic::new("epic 1");
         epic_1.add_story(story).expect("Failed to add story");
         let id_1 = db.insert(epic_1).expect("Failed to insert epic 1");
         let epic_1 = db
@@ -400,7 +400,7 @@ mod tests {
             .expect("Epic 1, just added, not found");
         db.save().expect("Failed to save with one epic");
         let mut db = EpicRepository::new(&filename).expect("Failed to load for the second time");
-        let epic_2 = models::Epic::new("epic 2".to_owned());
+        let epic_2 = models::Epic::new("epic 2");
         let id_2 = db.insert(epic_2).expect("Failed to insert epic 2");
         let epic_2 = db
             .lookup(&id_2)

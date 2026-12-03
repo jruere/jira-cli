@@ -107,10 +107,10 @@ impl Epic<WithId> {
 
 impl Epic<WithoutId> {
     #[must_use]
-    pub fn new(description: String) -> Self {
+    pub fn new(description: impl Into<String>) -> Self {
         Self {
             id: None,
-            description,
+            description: description.into(),
             stories: Vec::new(),
             _state: PhantomData,
         }
@@ -173,7 +173,7 @@ mod test {
 
         #[test]
         fn when_there_are_no_stories_then_it_has_status_open() {
-            let subject = Epic::new("an epic".to_owned());
+            let subject = Epic::new("an epic");
 
             let actual = subject.status();
 
@@ -192,7 +192,7 @@ mod test {
         proptest! {
             #[test]
             fn when_stories_are_open_then_it_has_status_open(story_count in 1..3) {
-                let mut subject = Epic::new("an epic".to_owned());
+                let mut subject = Epic::new("an epic");
                 for i in 0..story_count {
                     subject.add_story(Story { description: i.to_string(), status: StoryStatus::Open, assignee: None })?;
                 }
@@ -211,7 +211,7 @@ mod test {
                 ],
                 post in prop::collection::vec(any_story_status_strategy(), 0..3),
             ) {
-                let mut subject = Epic::new("an epic".to_owned());
+                let mut subject = Epic::new("an epic");
                 let statuses = pre.into_iter().chain(std::iter::once(not_done)).chain(post);
                 for (i, status) in statuses.enumerate() {
                     subject.add_story(Story { description: i.to_string(), status, assignee: None })?;
@@ -227,7 +227,7 @@ mod test {
                 pre in prop::collection::vec(any_story_status_strategy(), 0..3),
                 post in prop::collection::vec(any_story_status_strategy(), 0..3),
             ) {
-                let mut subject = Epic::new("an epic".to_owned());
+                let mut subject = Epic::new("an epic");
                 let statuses = pre.into_iter().chain(std::iter::once(StoryStatus::InProgress)).chain(post);
                 for (i, status) in statuses.enumerate() {
                     subject.add_story(Story { description: i.to_string(), status, assignee: None })?;
@@ -242,7 +242,7 @@ mod test {
             fn when_all_stories_are_done_then_it_is_done(
                 statuses in prop::collection::vec(prop_oneof![Just(StoryStatus::Resolved), Just(StoryStatus::Closed)], 1..3),
             ) {
-                let mut subject = Epic::new("an epic".to_owned());
+                let mut subject = Epic::new("an epic");
                 for (i, status) in statuses.into_iter().enumerate() {
                     subject.add_story(Story { description: i.to_string(), status, assignee: None })?;
                 }
