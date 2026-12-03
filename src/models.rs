@@ -170,12 +170,14 @@ impl Epic<WithoutId> {
     /**
      * Returns the Epic with the given Id.
      *
+     * Meant to be used by `crate::repo::EpicRepository` only.
+     *
      * # Panics
      *
      * It doesn't, as this type never has an Id.
      */
     #[must_use]
-    pub fn with_id(self, id: Id) -> Epic<WithId> {
+    pub(in crate) fn with_id(self, id: Id) -> Epic<WithId> {
         assert!(self.id.is_none());
 
         Epic {
