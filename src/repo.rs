@@ -19,7 +19,7 @@ impl From<&models::Epic<models::WithId>> for EpicEntry {
         Self {
             id: epic.id(),
             description: epic.description.clone(),
-            stories: epic.stories.iter().map(StoryEntry::from).collect(),
+            stories: epic.iter_stories().map(StoryEntry::from).collect(),
         }
     }
 }
@@ -189,7 +189,7 @@ impl EpicRepository {
     }
 
     /**
-     * Addds an Epic.
+     * Adds an Epic.
      *
      * # Errors
      *

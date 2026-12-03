@@ -30,7 +30,8 @@ type OptionalPage = Option<Box<dyn Page>>;
 type HandleInputResult = Result<OptionalPage, (Box<dyn Page>, String)>;
 
 #[must_use]
-pub trait Page { // TODO Try passing the Repository instead of owning it.
+pub trait Page {
+    // TODO Try passing the Repository instead of owning it.
     /**
      * Renders the page to a string. It will contain a list of actions users
      * can take (ex: navigate to epic detail page, create story, delete
@@ -97,16 +98,14 @@ impl Page for MainPage {
                 prompt: "\nEnter epic description: ".to_owned(),
                 create_return_page: Box::new(|epic_desc_maybe| match epic_desc_maybe {
                     None => Err((self, "User aborted.".to_owned())),
-                    Some(epic_desc) => {
-                        match self.repo.insert(models::Epic::new(epic_desc)) {
-                            Err(e) => panic!("Failed to insert new epic ({:?}).", e),
-                            Ok(..) => Ok(Some(self)),
-                        }
-                    }
+                    Some(epic_desc) => match self.repo.insert(models::Epic::new(epic_desc)) {
+                        Err(e) => panic!("Failed to insert new epic ({:?}).", e),
+                        Ok(..) => Ok(Some(self)),
+                    },
                 }),
             }))),
             "q" => match self.repo.save() {
-                Err(e) => panic!("Failed to save changes! Error: {:?}", e),  // TODO Return err, and don't quit.
+                Err(e) => panic!("Failed to save changes! Error: {:?}", e), // TODO Return err, and don't quit.
                 Ok(()) => Ok(None),
             },
             epic_id_maybe => match epic_id_maybe.parse::<models::Id>() {
@@ -143,12 +142,7 @@ impl Page for EpicDetailsPage {
 
         buff += "\n\n";
 
-        let story_rows: Vec<Row<3>> = self
-            .epic
-            .stories
-            .iter()
-            .map(Row::from)
-            .collect();
+        let story_rows: Vec<Row<3>> = self.epic.iter_stories().map(Row::from).collect();
         let stories_table = draw_table(
             "Stories",
             &calculate_column_widths(VIEWPORT_WIDTH, &STORY_HEADER, &story_rows)?,
@@ -222,7 +216,7 @@ impl Page for EpicDetailsPage {
                 Err(_) => Err((self, "Position must be numeric".to_owned())),
                 Ok(pos) => {
                     let pos = pos as usize;
-                    if pos > self.epic.stories.len() || pos == 0 {
+                    if pos > self.epic.iter_stories().count() || pos == 0 {
                         Err((self, "The position (base 1) is invalid.\n\n".to_owned()))
                     } else {
                         Ok(Some(Box::new(StoryDetailsPage {
@@ -270,13 +264,18 @@ impl StoryDetailsPage {
         assignee: Option<String>,
         status: Option<String>,
     ) -> HandleInputResult {
-        let story = self
+        let mut story = self
             .epic
-            .stories
-            .get_mut(self.story_index)
-            .expect("Story being updated disappeared.");
+            .iter_stories()
+            .nth(self.story_index)
+            .expect("Story being updated disappeared.")
+            .clone();
+        let old_desc;
         if let Some(desc) = desc {
+            old_desc = story.description;
             story.description = desc;
+        } else {
+            old_desc = story.description.clone();
         }
         if let Some(status) = status {
             story.status = match status.as_str() {
@@ -288,6 +287,9 @@ impl StoryDetailsPage {
             };
         }
         story.assignee = assignee;
+        self.epic
+            .replace_story(move |story| old_desc == story.description, story)
+            .expect("Failed to match story?!");
 
         let id = self
             .repo
@@ -307,7 +309,12 @@ impl StoryDetailsPage {
 
 impl Page for StoryDetailsPage {
     fn draw(&self) -> Result<String, Box<dyn Error>> {
-        let story = &self.epic.stories[self.story_index];
+        let story = self
+            .epic
+            .iter_stories()
+            .nth(self.story_index)
+            .ok_or("Story removed?!")?;
+
         Ok(format!(
             "Story in position {}:
             Description: {}
@@ -348,7 +355,15 @@ impl Page for StoryDetailsPage {
                 }),
             }))),
             "d" => {
-                self.epic.stories.remove(self.story_index);
+                let desc = self
+                    .epic
+                    .iter_stories()
+                    .nth(self.story_index)
+                    .expect("Story was removed?!")
+                    .description
+                    .clone();
+                self.epic
+                    .drop_stories(move |story| desc == story.description);
 
                 Ok(Some(Box::new(EpicDetailsPage {
                     repo: self.repo,

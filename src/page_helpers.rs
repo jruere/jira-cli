@@ -166,7 +166,7 @@ impl From<&models::Epic<models::WithId>> for Row<4> {
             cells: [
                 epic.id().to_string(),
                 epic.description.clone(),
-                epic.stories.len().to_string(),
+                epic.iter_stories().count().to_string(),
                 epic.status().to_string(),
             ],
         }

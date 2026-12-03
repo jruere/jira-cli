@@ -34,7 +34,7 @@ pub struct Epic<State> {
     // TODO Implement typed state for draft vs saved.
     id: Option<Id>, // None when never persisted.
     pub description: String,
-    pub stories: Vec<Story>,
+    stories: Vec<Story>,
     _state: PhantomData<State>,
 }
 
@@ -42,6 +42,8 @@ pub struct Epic<State> {
 pub enum EpicError {
     #[error("a Story with the same description is already in this Epic: {:?}", .0.description)]
     DuplicateStory(Story),
+    #[error("predicate did not match any Story")]
+    StoryNotFound,
 }
 
 impl<State> Epic<State> {
@@ -88,6 +90,55 @@ impl<State> Epic<State> {
         self.stories.push(new_story);
 
         Ok(())
+    }
+
+    /**
+     * Replaces the first story matched by the predicate.
+     *
+     * The new Story will have the position of the replaced one.
+     *
+     * # Errors
+     *
+     * - `StoryNotFound` when the predicate fails to match a Story.
+     */
+    pub fn replace_story(
+        &mut self,
+        predicate: impl Fn(&Story) -> bool,
+        new: Story,
+    ) -> Result<(), EpicError> {
+        let (idx, _) = self
+            .stories
+            .iter()
+            .enumerate()
+            .find(|(_, s)| predicate(s))
+            .ok_or(EpicError::StoryNotFound)?;
+
+        // TODO Checked new is not a duplicate of another.
+
+        self.stories[idx] = new;
+
+        Ok(())
+    }
+
+    /**
+     * Drops all Stories matched by the predicate.
+     */
+    pub fn drop_stories(&mut self, predicate: impl Fn(&Story) -> bool) {
+        let indices_to_remove = self
+            .stories
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(|(_, story)| predicate(story))
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>();
+        for i in indices_to_remove {
+            self.stories.remove(i);
+        }
+    }
+
+    pub fn iter_stories(&self) -> impl Iterator<Item = &Story> {
+        self.stories.iter()
     }
 }
 
