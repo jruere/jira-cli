@@ -54,7 +54,7 @@ impl Ui {
     pub fn new(repo: repo::EpicRepository) -> Ui {
         Ui {
             repo,
-            current_page: Pages::Main(MainPage {}),
+            current_page: Pages::Main(MainPage),
         }
     }
 
@@ -138,7 +138,7 @@ trait Page {
     fn handle_input(self, repo: &mut repo::EpicRepository, input: &str) -> HandleInputResult;
 }
 
-struct MainPage {}
+struct MainPage;
 
 impl Page for MainPage {
     fn draw(&self, repo: &repo::EpicRepository) -> Result<String, Box<dyn Error>> {
@@ -159,10 +159,10 @@ impl Page for MainPage {
             "c" => Ok(Some(Pages::Prompt(PromptPage {
                 prompt: "\nEnter epic description: ".to_owned(),
                 create_return_page: Box::new(|repo, epic_desc_maybe| match epic_desc_maybe {
-                    None => Err((Pages::Main(MainPage {}), "User aborted.".to_owned())),
+                    None => Err((Pages::Main(MainPage), "User aborted.".to_owned())),
                     Some(epic_desc) => match repo.insert(models::Epic::new(epic_desc)) {
                         Err(e) => panic!("Failed to insert new epic ({:?}).", e),
-                        Ok(..) => Ok(Some(Pages::Main(MainPage {}))),
+                        Ok(..) => Ok(Some(Pages::Main(MainPage))),
                     },
                 }),
             }))),
@@ -172,7 +172,7 @@ impl Page for MainPage {
             },
             epic_id_maybe => match epic_id_maybe.parse::<models::Id>() {
                 Err(..) => Err((
-                    Pages::Main(MainPage {}),
+                    Pages::Main(MainPage),
                     "Epic ID must be a number.".to_owned(),
                 )),
                 Ok(epic_id) => match repo.lookup(&epic_id) {
@@ -219,7 +219,7 @@ impl Page for EpicDetailsPage {
 
     fn handle_input(mut self, repo: &mut repo::EpicRepository, input: &str) -> HandleInputResult {
         match input.trim() {
-            "p" => Ok(Some(Pages::Main(MainPage {}))),
+            "p" => Ok(Some(Pages::Main(MainPage))),
             "u" => Ok(Some(Pages::Prompt(PromptPage {
                 prompt: "New epic description (empty keeps previous): ".to_owned(),
                 create_return_page: Box::new(|repo, desc_maybe| {
@@ -240,7 +240,7 @@ impl Page for EpicDetailsPage {
             }))),
             "d" => {
                 repo.drop(self.epic);
-                Ok(Some(Pages::Main(MainPage {})))
+                Ok(Some(Pages::Main(MainPage)))
             }
             "c" => Ok(Some(Pages::Prompt(PromptPage {
                 prompt: "Story description: ".to_owned(),
