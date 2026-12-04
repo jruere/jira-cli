@@ -6,12 +6,12 @@ use jira_cli::ui;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let repo = repo::EpicRepository::new(Path::new("/tmp/db.json"))?;
-    let mut curr_page: Box<dyn ui::Page> = ui::new(repo);
+    let mut ui = ui::Ui::new(repo);
     let mut input = String::new();
 
     loop {
-        print!("{}", curr_page.draw()?);
-        std::io::stdout().flush()?;
+        print!("{}", ui.draw()?);
+        std::io::stdout().flush()?; // draw() doesn't always end with newline.
 
         input.clear();
         if 0 == std::io::stdin().read_line(&mut input)? {
@@ -20,16 +20,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             break Ok(());
         }
 
-        curr_page = match curr_page.handle_input(input.trim()) {
-            Err((curr_page, err_msg)) => {
-                println!("{}", err_msg);
-                curr_page
-            }
+        ui = match ui.handle_input(input.trim()) {
+            Err(b) => match *b {
+                (Some(ui), err) => {
+                    println!("{}", err);
+                    ui
+                }
+                (None, err) => break Err(err),
+            },
             Ok(None) => {
                 println!("OK, bye!");
                 break Ok(());
             }
-            Ok(Some(next_page)) => next_page,
+            Ok(Some(ui)) => ui,
         };
     }
 }
