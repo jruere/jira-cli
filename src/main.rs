@@ -21,13 +21,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         ui = match ui.handle_input(input.trim()) {
-            Err(b) => match *b {
-                (Some(ui), err) => {
-                    println!("{}", err);
-                    ui
-                }
-                (None, err) => break Err(err),
-            },
+            Err(ui::UiError::Recoverable(ui, err)) => {
+                println!("{}", err);
+                *ui
+            }
+            Err(ui::UiError::Fatal(err)) => break Err(err),
             Ok(None) => {
                 println!("OK, bye!");
                 break Ok(());

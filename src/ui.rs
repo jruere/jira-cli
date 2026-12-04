@@ -30,9 +30,12 @@ type OptionalPage = Option<Pages>;
 type PageError = (Pages, String);
 type HandleInputResult = Result<OptionalPage, PageError>;
 
-// The Box trades access efficiency and ergonomics for memory efficiency.
-// A good tradeoff for seldomly used cases which would statically increase memory use.
-type UiError = Box<(Option<Ui>, Box<dyn Error>)>;
+pub enum UiError {
+    // The Box<Ui> trades access efficiency and ergonomics for memory efficiency.
+    // A good tradeoff for seldomly used cases which would statically increase memory use.
+    Recoverable(Box<Ui>, Box<dyn Error>),
+    Fatal(Box<dyn Error>),
+}
 
 enum Pages {
     Main(MainPage),
@@ -92,13 +95,13 @@ impl Ui {
         };
 
         match res {
-            Err((next_page, err_msg)) => Err(Box::new((
-                Some(Ui {
+            Err((next_page, err_msg)) => Err(UiError::Recoverable(
+                Box::new(Ui {
                     repo: self.repo,
                     current_page: next_page,
                 }),
                 err_msg.into(),
-            ))),
+            )),
             Ok(next_page_maybe) => Ok(match next_page_maybe {
                 None => None,
                 Some(next_page) => Some(Ui {
